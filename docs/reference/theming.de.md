@@ -2,20 +2,11 @@
 
 > 🇩🇪 Deutsch · [🇬🇧 English](theming.md)
 
-Das gesamte Aussehen läuft über **CSS Custom Properties** („Design-Tokens").
-Der in den Einstellungen gewählte **Stil** (Sachlich / Klassisch / Technisch)
-setzt die Token-Defaults; dein optionales Feld **Custom CSS** wird *danach*
-geladen und gewinnt. Du überschreibst also einfach die Tokens, die du ändern
-willst — für die meisten Anpassungen reicht aber schon die Stil-Auswahl.
+Das gesamte Aussehen läuft über **CSS Custom Properties** („Design-Tokens"). Der in den Einstellungen gewählte **Stil** (Sachlich / Klassisch / Technisch) setzt die Token-Defaults; dein optionales Feld **Custom CSS** wird *danach* geladen und gewinnt. Du überschreibst also einfach die Tokens, die du ändern willst — für die meisten Anpassungen reicht aber schon die Stil-Auswahl.
 
-Schnellstart: Das Feld **Custom CSS** (Einstellungen → Advanced) ist mit einem
-komplett auskommentierten Preset vorbefüllt — Zeile einkommentieren, Wert
-anpassen, fertig. **Reset preset** stellt den Ausgangszustand wieder her
-(identisch mit [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) nach einer Rückfrage; dein bisheriges CSS wird vorher als `custom-css-backup.css` im Plugin-Ordner gesichert.
+Schnellstart: Das Feld **Custom CSS** (Einstellungen → Advanced) ist mit einem komplett auskommentierten Preset vorbefüllt — Zeile einkommentieren, Wert anpassen, fertig. **Reset preset** stellt den Ausgangszustand wieder her (identisch mit [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) nach einer Rückfrage; dein bisheriges CSS wird vorher als `custom-css-backup.css` im Plugin-Ordner gesichert.
 
-> Hinweis: Das Token-Präfix `--bk-…` und die Klassen `.bk-…` sind historisch —
-> `bk` = „Briefkopf", das deutsche Wort für den Briefkopf und der ursprüngliche
-> Projektname.
+> Hinweis: Das Token-Präfix `--bk-…` und die Klassen `.bk-…` sind historisch — `bk` = „Briefkopf", das deutsche Wort für den Briefkopf und der ursprüngliche Projektname.
 
 ## Tokens — sicher anpassbar
 
@@ -41,24 +32,13 @@ Defaults je Stil in Klammern: Sachlich / Klassisch / Technisch.
 
 ## Tokens — DIN-kritisch (Fensterkuvert)
 
-Diese Werte halten die Anschrift im Sichtfenster eines DIN-lang-Kuverts. Nur
-ändern, wenn dein Kuvert abweicht. Positionen hängen außerdem an der
-Einstellung **DIN-5008-Form** (A/B).
+Diese Werte halten die Anschrift im Sichtfenster eines DIN-lang-Kuverts. Nur ändern, wenn dein Kuvert abweicht. Positionen hängen außerdem an der Einstellung **DIN-5008-Form** (A/B).
 
-Alle Positionen sind **ab Papierkante** gemessen. Gedruckt wird mit festen
-`@page`-Rändern (Seite 1 oben 10 mm, Folgeseiten oben 25 mm, unten überall
-20 mm), damit Drucker nichts abschneiden und Seitenumbrüche dokumentübliche
-Ränder haben; die Komponenten ziehen den oberen Rand intern wieder ab, sodass die
-Papierpositionen exakt stimmen.
+Alle Positionen sind **ab Papierkante** gemessen. Gedruckt wird mit festen `@page`-Rändern (Seite 1 oben 10 mm, Folgeseiten oben 25 mm, unten überall 20 mm), damit Drucker nichts abschneiden und Seitenumbrüche dokumentübliche Ränder haben; die Komponenten ziehen den oberen Rand intern wieder ab, sodass die Papierpositionen exakt stimmen.
 
-Die Ränder sind die Tokens `--bk-print-margin-top` (Seite 1),
-`--bk-print-margin-top-follow` (Folgeseiten) und `--bk-print-margin-bottom`. Im
-Custom CSS gesetzt, ändern sie den gedruckten Rand und die Vorschaublätter
-zugleich, etwa auf `0mm` für alle drei, wenn dein Theme einen eigenen Rahmen
-oder ein Band bis an die Papierkante zeichnet (Drucker drucken allerdings nicht
-randlos). Eine einfache `@page { margin: … }`-Regel im Custom CSS bleibt
-**wirkungslos**: Die `@page`-Regeln des Plugins stehen dahinter, und
-`@page:first` ist ohnehin spezifischer.
+Die Ränder sind die Tokens `--bk-print-margin-top` (Seite 1), `--bk-print-margin-top-follow` (Folgeseiten) und `--bk-print-margin-bottom`. Im Custom CSS gesetzt, ändern sie den gedruckten Rand und die Vorschaublätter zugleich, etwa auf `0mm` für alle drei, wenn dein Theme einen eigenen Rahmen oder ein Band bis an die Papierkante zeichnet (Drucker drucken allerdings nicht randlos). Eine einfache `@page { margin: … }`-Regel im Custom CSS bleibt
+
+**wirkungslos**: Die `@page`-Regeln des Plugins stehen dahinter, und `@page:first` ist ohnehin spezifischer.
 
 | Token | Default (Form B) | Form A |
 |-------|------------------|--------|
@@ -123,6 +103,4 @@ Reicht ein Token nicht, kannst du Klassen direkt überschreiben:
 | `.bk-modern .bk-m-head` · `.bk-modern .bk-m-sender` | Kopf/Absender im Modern-Layout. |
 | `.bk-mark` (`.bk-f1`/`.bk-f2`/`.bk-lo`) | Falt-/Lochmarken. |
 
-¹–⁶ Die Elemente tragen zusätzlich ihre alten 1.0-Klassennamen als Aliasse
-(`.bk-anschrift`, `.bk-ruecksende`, `.bk-empf`, `.bk-anrede`, `.bk-gruss`,
-`.bk-signatur`) — bestehendes eigenes CSS funktioniert weiter.
+¹–⁶ Die Elemente tragen zusätzlich ihre alten 1.0-Klassennamen als Aliasse (`.bk-anschrift`, `.bk-ruecksende`, `.bk-empf`, `.bk-anrede`, `.bk-gruss`, `.bk-signatur`) — bestehendes eigenes CSS funktioniert weiter.

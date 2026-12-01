@@ -2,10 +2,7 @@
 
 > 🇬🇧 English · [🇩🇪 Deutsch](settings.de.md)
 
-Settings → Community plugins → **Letterhead**. The plugin UI follows the
-Obsidian app language (English by default, German localised); this reference uses
-the English labels. The language of the **letter** is independent of this
-(the **Letter language** setting).
+Settings → Community plugins → **Letterhead**. The plugin UI follows the Obsidian app language (English by default, German localised); this reference uses the English labels. The language of the **letter** is independent of this (the **Letter language** setting).
 
 ## Layout & style
 
@@ -24,15 +21,11 @@ the English labels. The language of the **letter** is independent of this
 | **B · Classic** | Serif typeface (Palatino/Georgia). Traditional, authoritative, refined and personal. |
 | **C · Technical** | Sans-serif body text with monospaced labels in the header, info block and enclosure note. Disciplined, gridded. |
 
-All styles are pure black/grey and leave the DIN geometry (window-envelope
-position) untouched.
+All styles are pure black/grey and leave the DIN geometry (window-envelope position) untouched.
 
 ## Sender profile
 
-Default sender (name, company/addition, street, postal code and city, phone,
-email, website). It applies to every letter and is overridable per letter in the
-frontmatter (`sender` list or `sender_name` etc.). The name (or logo) appears on
-the left of the letterhead, the contact details on the right.
+Default sender (name, company/addition, street, postal code and city, phone, email, website). It applies to every letter and is overridable per letter in the frontmatter (`sender` list or `sender_name` etc.). The name (or logo) appears on the left of the letterhead, the contact details on the right.
 
 | Setting | Meaning |
 |---------|---------|
@@ -60,11 +53,7 @@ the left of the letterhead, the contact details on the right.
 
 ## Frontmatter (per letter)
 
-A compact overview of all frontmatter fields directly in the settings, plus an
-**Insert frontmatter template** button (also the command
-**Insert letter frontmatter into note**): adds recipient, subject, salutation,
-place, date and enclosures to the frontmatter of the active note without
-overwriting existing values. Full reference: [frontmatter fields](frontmatter.md).
+A compact overview of all frontmatter fields directly in the settings, plus an **Insert frontmatter template** button (also the command **Insert letter frontmatter into note**): adds recipient, subject, salutation, place, date and enclosures to the frontmatter of the active note without overwriting existing values. Full reference: [frontmatter fields](frontmatter.md).
 
 ## Advanced
 
@@ -77,9 +66,7 @@ overwriting existing values. Full reference: [frontmatter fields](frontmatter.md
 
 ### Filename placeholders
 
-Anything in the field that is not a placeholder is kept literally, so
-`Letter {datum} — {empfaenger}` works as written. Characters a filesystem
-rejects are replaced; an empty result falls back to the note name.
+Anything in the field that is not a placeholder is kept literally, so `Letter {datum} — {empfaenger}` works as written. Characters a filesystem rejects are replaced; an empty result falls back to the note name.
 
 | Placeholder | Yields |
 |-------------|--------|
@@ -92,14 +79,6 @@ rejects are replaced; an empty result falls back to the note name.
 
 ### Defaults for new and existing installations
 
-Fresh installations start with **Output target: Next to the note** and the
-filename scheme **`{datum} {empfaenger}`**. Existing installations keep the
-behaviour they had before these settings existed — output target **Do not save,
-share directly** and the scheme **`{notiz}`** — so an update never silently
-changes where your letters land.
+Fresh installations start with **Output target: Next to the note** and the filename scheme **`{datum} {empfaenger}`**. Existing installations keep the behaviour they had before these settings existed — output target **Do not save, share directly** and the scheme **`{notiz}`** — so an update never silently changes where your letters land.
 
-> **Gone in 1.4.0:** the **Mobile export** setting used to offer a choice between
-> the vector PDF and an HTML/Quick Look route. The fallback was dropped in favour
-> of the degradation model (mobile export always produces a PDF; anything the
-> engine cannot represent is reported as a notice). The dropdown was removed in a
-> later cleanup; the stored key is still accepted so old configurations load.
+> **Gone in 1.4.0:** the **Mobile export** setting used to offer a choice between the vector PDF and an HTML/Quick Look route. The fallback was dropped in favour of the degradation model (mobile export always produces a PDF; anything the engine cannot represent is reported as a notice). The dropdown was removed in a later cleanup; the stored key is still accepted so old configurations load.

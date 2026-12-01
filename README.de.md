@@ -4,9 +4,7 @@
 
 Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Geschäftsbrief macht — deutscher **DIN 5008** oder ein klares **modernes** Layout — und ihn als PDF exportiert: auf dem Desktop als PDF-Datei direkt aus dem gerenderten Brief (der Druckdialog des Betriebssystems bleibt für Papier erhalten), auf **iPhone/iPad** als echtes, textselektierbares PDF mit einem Tipp.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE)
-[![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS)
-![Platform](https://img.shields.io/badge/platform-Obsidian%20(Desktop%20%7C%20iOS)-lightgrey)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS) ![Platform](https://img.shields.io/badge/platform-Obsidian%20(Desktop%20%7C%20iOS)-lightgrey)
 
 <p>
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero-din-de.png" alt="DIN-5008-Geschäftsbrief (Deutsch)" width="340">
@@ -63,26 +61,17 @@ Letterhead ist im Community-Plugin-Verzeichnis gelistet:
 
 ### Alternative: AnySource Sideloader
 
-[AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) installiert und
-aktualisiert Plugins von beliebigen Git-Forges, unabhängig vom Community-Store.
+[AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) installiert und aktualisiert Plugins von beliebigen Git-Forges, unabhängig vom Community-Store.
 
-1. AnySource Sideloader installieren und aktivieren. (Seine eigene Erstinstallation läuft
-   von Hand — die Unabhängigkeit vom Store ist ja gerade der Zweck —, aber nur dieses eine
-   Mal; danach hält er sich und alles Weitere selbst aktuell.)
-2. Den Katalog abonnieren, der Letterhead neben den übrigen Plugins desselben Autors
-   listet:
-   `https://git.jkaindl.de/jkaindl/obsidian-catalog/raw/branch/main/catalog.json`
-   — oder nur dieses eine Repository als Quelle hinzufügen:
-   `https://git.jkaindl.de/jkaindl/obsidian-letterhead`
+1. AnySource Sideloader installieren und aktivieren. (Seine eigene Erstinstallation läuft von Hand — die Unabhängigkeit vom Store ist ja gerade der Zweck —, aber nur dieses eine Mal; danach hält er sich und alles Weitere selbst aktuell.)
+2. Den Katalog abonnieren, der Letterhead neben den übrigen Plugins desselben Autors listet: `https://git.jkaindl.de/jkaindl/obsidian-catalog/raw/branch/main/catalog.json` — oder nur dieses eine Repository als Quelle hinzufügen: `https://git.jkaindl.de/jkaindl/obsidian-letterhead`
 3. Letterhead installieren, dann das Absender-Profil in den Einstellungen ausfüllen.
 
 Updates kommen danach wie bei jedem anderen Plugin.
 
 ### Manuelle Installation
 
-`main.js`, `manifest.json` und `styles.css` aus dem
-[letzten Release](https://github.com/johannes-kaindl/obsidian-letterhead/releases/latest)
-herunterladen und in den Vault kopieren.
+`main.js`, `manifest.json` und `styles.css` aus dem [letzten Release](https://github.com/johannes-kaindl/obsidian-letterhead/releases/latest) herunterladen und in den Vault kopieren.
 
 Oder lade `letterhead.zip` aus dem Release — es enthält genau diese Dateien — und entpacke es nach `.obsidian/plugins/`; mit `checksums.sha256` prüfst du den Download: `shasum -a 256 -c checksums.sha256`.
 
@@ -168,4 +157,5 @@ Letterhead läuft auf deinem Gerät: keine Telemetrie, kein Tracking, keine eige
 ## Lizenz
 
 Code: **AGPL-3.0-or-later** — siehe [`LICENSE`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE); kommerzielle Dual-License-Option in [`LICENSING.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSING.md).
+
 Dokumentation/Texte: **CC BY-SA 4.0** — siehe [`LICENSE-DOCS`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS).

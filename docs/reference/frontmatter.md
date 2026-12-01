@@ -2,21 +2,11 @@
 
 > 🇬🇧 English · [🇩🇪 Deutsch](frontmatter.de.md)
 
-All fields are optional. If a value is missing, the default from the plugin
-settings applies (sender, style, closing, date = today). Keys are
-case-insensitive; `_`, `-`, `.` and spaces are ignored
-(`Your ref` = `your_ref` = `yourref`).
+All fields are optional. If a value is missing, the default from the plugin settings applies (sender, style, closing, date = today). Keys are case-insensitive; `_`, `-`, `.` and spaces are ignored (`Your ref` = `your_ref` = `yourref`).
 
-This plugin is German-first with English aliases: the field list below leads with
-the **English aliases** for an international audience, and notes the German names
-that also work. Use whichever you prefer — they are interchangeable.
+This plugin is German-first with English aliases: the field list below leads with the **English aliases** for an international audience, and notes the German names that also work. Use whichever you prefer — they are interchangeable.
 
-Quick start: The command **Insert letter frontmatter into note** (also a button
-in the settings under "Frontmatter") adds all letter fields to the active note
-without overwriting existing values — with English field names when the letter
-language is English, German names (`empfaenger`, `betreff`, …) when it is German.
-Empty fields are harmless (the settings default applies). The settings also show
-a compact field overview.
+Quick start: The command **Insert letter frontmatter into note** (also a button in the settings under "Frontmatter") adds all letter fields to the active note without overwriting existing values — with English field names when the letter language is English, German names (`empfaenger`, `betreff`, …) when it is German. Empty fields are harmless (the settings default applies). The settings also show a compact field overview.
 
 ## Letter content
 
@@ -33,8 +23,7 @@ a compact field overview.
 
 ## Design per letter
 
-Overrides the **Style**, **Info line** and **Letter language** settings for this
-one letter.
+Overrides the **Style**, **Info line** and **Letter language** settings for this one letter.
 
 | Field | Aliases | Values |
 |-------|---------|--------|
@@ -44,8 +33,7 @@ one letter.
 
 ## Info block (DIN layout, info line "Full")
 
-To the right of the address, as label/value rows. Rows without a value are
-omitted; "Datum" / "Date" always appears as the last row.
+To the right of the address, as label/value rows. Rows without a value are omitted; "Datum" / "Date" always appears as the last row.
 
 | Field | Aliases | Label in the letter |
 |-------|---------|---------------------|
@@ -57,16 +45,14 @@ omitted; "Datum" / "Date" always appears as the last row.
 
 ### Free-form rows: `info_1` … `info_4` and `info`
 
-Flat text fields in "Label: value" format — editable directly in Obsidian's
-Properties view (without a colon the label "Info" is used):
+Flat text fields in "Label: value" format — editable directly in Obsidian's Properties view (without a colon the label "Info" is used):
 
 ```yaml
 info_1: "Customer number: 12345"
 info_2: "Contract number: V-2026-007"
 ```
 
-Alternatively (for YAML users) a map with any number of rows (aliases:
-`bezugszeichen`, `infoblock`):
+Alternatively (for YAML users) a map with any number of rows (aliases: `bezugszeichen`, `infoblock`):
 
 ```yaml
 info:
@@ -78,9 +64,7 @@ Order: fixed fields → `info_1`–`info_4` → `info` map → "Date".
 
 ## Override the sender per letter
 
-Overrides the sender profile from the settings — handy for multiple senders or a
-self-contained example. The name (or logo) sits on the left of the letterhead,
-the street/city/phone/email/web on the right as a contact block.
+Overrides the sender profile from the settings — handy for multiple senders or a self-contained example. The name (or logo) sits on the left of the letterhead, the street/city/phone/email/web on the right as a contact block.
 
 ### Simple: `sender` as a list
 
@@ -96,10 +80,7 @@ sender:
   - kontakt@example.com
 ```
 
-The first line is the name; the remaining lines are detected automatically:
-phone (starts with `+`/`0` or `Tel.`), email (`@`), web (`www.`/`https:`),
-postal code + city (`12345 …`), street (contains a house number), the rest =
-addition/company.
+The first line is the name; the remaining lines are detected automatically: phone (starts with `+`/`0` or `Tel.`), email (`@`), web (`www.`/`https:`), postal code + city (`12345 …`), street (contains a house number), the rest = addition/company.
 
 ### Precise: individual fields
 
@@ -115,16 +96,11 @@ These win over the `sender` list, field by field:
 | `absender_email` | — |
 | `absender_web` | `website` |
 
-Phone, email and web are normally **auto-detected from the `sender` list**
-(one item per line, see above); the individual fields `absender_telefon`,
-`absender_email` and `absender_web` (alias `website`) are the explicit fallback
-when you don't supply a `sender` list. Note that `absender_telefon` and
-`absender_email` have no separate English alias.
+Phone, email and web are normally **auto-detected from the `sender` list** (one item per line, see above); the individual fields `absender_telefon`, `absender_email` and `absender_web` (alias `website`) are the explicit fallback when you don't supply a `sender` list. Note that `absender_telefon` and `absender_email` have no separate English alias.
 
 ## Multi-line values
 
-`recipient`, `sender` and `enclosures` are YAML lists — one bullet per line,
-also convenient to maintain in Obsidian's Properties view:
+`recipient`, `sender` and `enclosures` are YAML lists — one bullet per line, also convenient to maintain in Obsidian's Properties view:
 
 ```yaml
 recipient:
@@ -137,10 +113,8 @@ enclosures:
   - References
 ```
 
-Alternatively a YAML block scalar is accepted too (`recipient: |` with one
-address line per text line).
+Alternatively a YAML block scalar is accepted too (`recipient: |` with one address line per text line).
 
 ## Letter text
 
-Everything **below** the frontmatter is the letter text and is rendered as
-Markdown (paragraphs, lists, **bold**/*italic*, headings).
+Everything **below** the frontmatter is the letter text and is rendered as Markdown (paragraphs, lists, **bold**/*italic*, headings).

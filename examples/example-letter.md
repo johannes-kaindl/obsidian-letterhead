@@ -34,8 +34,7 @@ sender:
   - contact@example.com
 ---
 
-thank you for your enquiry and the pleasant conversation. As discussed, please
-find our quote enclosed.
+thank you for your enquiry and the pleasant conversation. As discussed, please find our quote enclosed.
 
 The scope of services at a glance:
 
@@ -43,5 +42,4 @@ The scope of services at a glance:
 - Second item with a short description
 - Third item tailored to your requirements
 
-We would be glad to present the quote to you in person at a short meeting.
-Please don't hesitate to contact us with any questions.
+We would be glad to present the quote to you in person at a short meeting. Please don't hesitate to contact us with any questions.

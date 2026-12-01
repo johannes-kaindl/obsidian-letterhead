@@ -2,19 +2,11 @@
 
 > 🇬🇧 English · [🇩🇪 Deutsch](theming.de.md)
 
-The entire look runs on **CSS custom properties** ("design tokens"). The **style**
-chosen in the settings (matter-of-fact / classic / technical) sets the token
-defaults; your optional **Custom CSS** field is loaded *afterwards* and wins. So
-you simply override the tokens you want to change — though for most adjustments
-the style selection alone is enough.
+The entire look runs on **CSS custom properties** ("design tokens"). The **style** chosen in the settings (matter-of-fact / classic / technical) sets the token defaults; your optional **Custom CSS** field is loaded *afterwards* and wins. So you simply override the tokens you want to change — though for most adjustments the style selection alone is enough.
 
-Quick start: The **Custom CSS** field (Settings → Advanced) is pre-filled with a
-fully commented-out preset — uncomment a line, adjust the value, done. **Reset
-preset** restores the initial state (identical to
-[`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) after a confirmation; your previous CSS is saved to `custom-css-backup.css` in the plugin folder first.
+Quick start: The **Custom CSS** field (Settings → Advanced) is pre-filled with a fully commented-out preset — uncomment a line, adjust the value, done. **Reset preset** restores the initial state (identical to [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) after a confirmation; your previous CSS is saved to `custom-css-backup.css` in the plugin folder first.
 
-> Note: the `--bk-…` token prefix and `.bk-…` classes are historical — `bk` =
-> "Briefkopf", the German word for letterhead and the project's original name.
+> Note: the `--bk-…` token prefix and `.bk-…` classes are historical — `bk` = "Briefkopf", the German word for letterhead and the project's original name.
 
 ## Tokens — safe to adjust
 
@@ -40,24 +32,11 @@ Defaults per style in brackets: matter-of-fact / classic / technical.
 
 ## Tokens — DIN-critical (window envelope)
 
-These values keep the address inside the window of a DIN-long envelope. Only
-change them if your envelope differs. The positions also depend on the
-**DIN 5008 form** setting (A/B).
+These values keep the address inside the window of a DIN-long envelope. Only change them if your envelope differs. The positions also depend on the **DIN 5008 form** setting (A/B).
 
-All positions are measured **from the paper edge**. Printing uses fixed `@page`
-margins (page 1 top 10 mm, continuation pages top 25 mm, bottom 20 mm
-everywhere), so printers don't clip anything and page breaks keep
-document-standard margins; the components subtract the top margin again
-internally, so the paper positions match exactly.
+All positions are measured **from the paper edge**. Printing uses fixed `@page` margins (page 1 top 10 mm, continuation pages top 25 mm, bottom 20 mm everywhere), so printers don't clip anything and page breaks keep document-standard margins; the components subtract the top margin again internally, so the paper positions match exactly.
 
-The margins are the tokens `--bk-print-margin-top` (page 1),
-`--bk-print-margin-top-follow` (continuation pages) and
-`--bk-print-margin-bottom`. Set them in Custom CSS to change the printed margins
-and the preview sheets together, for example `0mm` for all three when your theme
-draws its own frame or band to the paper edge (note that printers cannot print
-borderless). A plain `@page { margin: … }` rule in Custom CSS has **no effect**:
-the plugin's own `@page` rules come after it, and `@page:first` is more
-specific anyway.
+The margins are the tokens `--bk-print-margin-top` (page 1), `--bk-print-margin-top-follow` (continuation pages) and `--bk-print-margin-bottom`. Set them in Custom CSS to change the printed margins and the preview sheets together, for example `0mm` for all three when your theme draws its own frame or band to the paper edge (note that printers cannot print borderless). A plain `@page { margin: … }` rule in Custom CSS has **no effect**: the plugin's own `@page` rules come after it, and `@page:first` is more specific anyway.
 
 | Token | Default (Form B) | Form A |
 |-------|------------------|--------|
@@ -122,6 +101,4 @@ When a token isn't enough, you can override classes directly:
 | `.bk-modern .bk-m-head` · `.bk-modern .bk-m-sender` | Header/sender in the Modern layout. |
 | `.bk-mark` (`.bk-f1`/`.bk-f2`/`.bk-lo`) | Fold/hole marks. |
 
-¹–⁶ These elements also carry their old 1.0 class names as aliases
-(`.bk-anschrift`, `.bk-ruecksende`, `.bk-empf`, `.bk-anrede`, `.bk-gruss`,
-`.bk-signatur`) — existing custom CSS keeps working.
+¹–⁶ These elements also carry their old 1.0 class names as aliases (`.bk-anschrift`, `.bk-ruecksende`, `.bk-empf`, `.bk-anrede`, `.bk-gruss`, `.bk-signatur`) — existing custom CSS keeps working.

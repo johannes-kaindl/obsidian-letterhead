@@ -4,9 +4,7 @@
 
 An Obsidian plugin that turns a note into a professionally formatted business letter — German **DIN 5008** or a clean **modern** layout — and exports it to PDF: on desktop as a PDF file straight from the rendered letter (the OS print dialog stays available for paper), on **iPhone/iPad** as a real, text-selectable PDF shared with one tap.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE)
-[![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS)
-![Platform](https://img.shields.io/badge/platform-Obsidian%20(Desktop%20%7C%20iOS)-lightgrey)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS) ![Platform](https://img.shields.io/badge/platform-Obsidian%20(Desktop%20%7C%20iOS)-lightgrey)
 
 <p>
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero-din-de.png" alt="DIN 5008 business letter (German)" width="340">
@@ -64,26 +62,17 @@ Letterhead is listed in the Community plugins browser:
 
 ### Alternative: AnySource Sideloader
 
-[AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) installs and
-updates plugins from any git forge, independent of the Community Store.
+[AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) installs and updates plugins from any git forge, independent of the Community Store.
 
-1. Install and enable AnySource Sideloader. (Its own first install is manual — being
-   independent of the store is the point — but it only has to be done once, and it then
-   keeps itself and everything else updated.)
-2. Subscribe to the catalog, which lists Letterhead alongside the other plugins from
-   the same author:
-   `https://git.jkaindl.de/jkaindl/obsidian-catalog/raw/branch/main/catalog.json`
-   — or add just this one repository as a source:
-   `https://git.jkaindl.de/jkaindl/obsidian-letterhead`
+1. Install and enable AnySource Sideloader. (Its own first install is manual — being independent of the store is the point — but it only has to be done once, and it then keeps itself and everything else updated.)
+2. Subscribe to the catalog, which lists Letterhead alongside the other plugins from the same author: `https://git.jkaindl.de/jkaindl/obsidian-catalog/raw/branch/main/catalog.json` — or add just this one repository as a source: `https://git.jkaindl.de/jkaindl/obsidian-letterhead`
 3. Install Letterhead, then fill in your sender profile in the settings.
 
 Updates then arrive the same way any other plugin update does.
 
 ### Manual install
 
-Download `main.js`, `manifest.json` and `styles.css` from the
-[latest release](https://github.com/johannes-kaindl/obsidian-letterhead/releases/latest)
-and copy them into your vault.
+Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/johannes-kaindl/obsidian-letterhead/releases/latest) and copy them into your vault.
 
 Or download `letterhead.zip` from the release — it contains exactly these files — and unpack it into `.obsidian/plugins/`; `checksums.sha256` lets you verify the download: `shasum -a 256 -c checksums.sha256`.
 
@@ -169,4 +158,5 @@ Letterhead runs on your device: no telemetry, no tracking, no servers of its own
 ## License
 
 Code: **AGPL-3.0-or-later** — see [`LICENSE`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE); commercial dual-license option in [`LICENSING.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSING.md).
+
 Documentation/text: **CC BY-SA 4.0** — see [`LICENSE-DOCS`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS).

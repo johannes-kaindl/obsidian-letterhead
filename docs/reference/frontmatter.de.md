@@ -2,22 +2,11 @@
 
 > 🇩🇪 Deutsch · [🇬🇧 English](frontmatter.md)
 
-Alle Felder sind optional. Fehlt ein Wert, greift der Standard aus den
-Plugin-Einstellungen (Absender, Stil, Grußformel, Datum = heute). Schlüssel sind
-case-insensitive; `_`, `-`, `.` und Leerzeichen werden ignoriert
-(`Ihr Zeichen` = `ihr_zeichen` = `ihrzeichen`).
+Alle Felder sind optional. Fehlt ein Wert, greift der Standard aus den Plugin-Einstellungen (Absender, Stil, Grußformel, Datum = heute). Schlüssel sind case-insensitive; `_`, `-`, `.` und Leerzeichen werden ignoriert (`Ihr Zeichen` = `ihr_zeichen` = `ihrzeichen`).
 
-Dieses Plugin ist deutsch-first mit englischen Aliassen: Die Feldliste unten
-führt die **deutschen Feldnamen** als primär (`empfaenger`, `absender`, …) und
-nennt die englischen Aliasse als Alternative, die ebenfalls funktionieren. Nutze,
-was dir lieber ist — sie sind austauschbar.
+Dieses Plugin ist deutsch-first mit englischen Aliassen: Die Feldliste unten führt die **deutschen Feldnamen** als primär (`empfaenger`, `absender`, …) und nennt die englischen Aliasse als Alternative, die ebenfalls funktionieren. Nutze, was dir lieber ist — sie sind austauschbar.
 
-Schnellstart: Der Befehl **Insert letter frontmatter into note** (auch als
-Button in den Einstellungen unter „Frontmatter") ergänzt alle Brief-Felder in
-der aktiven Notiz, ohne vorhandene Werte zu überschreiben — mit deutschen
-Feldnamen bei Briefsprache Deutsch, englischen (`recipient`, `subject`, …) bei
-Englisch. Leere Felder sind harmlos (es greift der Einstellungs-Standard). Die
-Einstellungen zeigen zusätzlich eine kompakte Feldübersicht.
+Schnellstart: Der Befehl **Insert letter frontmatter into note** (auch als Button in den Einstellungen unter „Frontmatter") ergänzt alle Brief-Felder in der aktiven Notiz, ohne vorhandene Werte zu überschreiben — mit deutschen Feldnamen bei Briefsprache Deutsch, englischen (`recipient`, `subject`, …) bei Englisch. Leere Felder sind harmlos (es greift der Einstellungs-Standard). Die Einstellungen zeigen zusätzlich eine kompakte Feldübersicht.
 
 ## Brief-Inhalt
 
@@ -34,8 +23,7 @@ Einstellungen zeigen zusätzlich eine kompakte Feldübersicht.
 
 ## Design pro Brief
 
-Überschreibt die Einstellungen **Style**, **Info line** und **Letter language**
-für diesen einen Brief.
+Überschreibt die Einstellungen **Style**, **Info line** und **Letter language** für diesen einen Brief.
 
 | Feld | Aliasse | Werte |
 |------|---------|-------|
@@ -45,8 +33,7 @@ für diesen einen Brief.
 
 ## Infoblock (DIN-Layout, Infozeile „Vollständig")
 
-Rechts neben der Anschrift, als Label-Wert-Zeilen. Zeilen ohne Wert werden
-weggelassen; „Datum" / „Date" erscheint immer als letzte Zeile.
+Rechts neben der Anschrift, als Label-Wert-Zeilen. Zeilen ohne Wert werden weggelassen; „Datum" / „Date" erscheint immer als letzte Zeile.
 
 | Feld | Aliasse | Label im Brief |
 |------|---------|----------------|
@@ -58,17 +45,14 @@ weggelassen; „Datum" / „Date" erscheint immer als letzte Zeile.
 
 ### Freie Zeilen: `info_1` … `info_4` und `info`
 
-Flache Textfelder im Format „Label: Wert" — direkt in Obsidians
-Eigenschaften-Ansicht editierbar (ohne Doppelpunkt wird das Label „Info"
-verwendet):
+Flache Textfelder im Format „Label: Wert" — direkt in Obsidians Eigenschaften-Ansicht editierbar (ohne Doppelpunkt wird das Label „Info" verwendet):
 
 ```yaml
 info_1: "Kundennummer: 12345"
 info_2: "Vertragsnummer: V-2026-007"
 ```
 
-Alternativ (für YAML-Nutzer) eine Map mit beliebig vielen Zeilen (Aliasse:
-`bezugszeichen`, `infoblock`):
+Alternativ (für YAML-Nutzer) eine Map mit beliebig vielen Zeilen (Aliasse: `bezugszeichen`, `infoblock`):
 
 ```yaml
 info:
@@ -80,9 +64,7 @@ Reihenfolge: feste Felder → `info_1`–`info_4` → `info`-Map → „Datum".
 
 ## Absender pro Brief überschreiben
 
-Überschreibt das Absender-Profil aus den Einstellungen — praktisch für mehrere
-Absender oder ein self-contained Beispiel. Name (oder Logo) steht links im
-Briefkopf, Straße/Ort/Telefon/E-Mail/Web rechts als Kontaktblock.
+Überschreibt das Absender-Profil aus den Einstellungen — praktisch für mehrere Absender oder ein self-contained Beispiel. Name (oder Logo) steht links im Briefkopf, Straße/Ort/Telefon/E-Mail/Web rechts als Kontaktblock.
 
 ### Einfach: `absender` als Liste
 
@@ -98,9 +80,7 @@ absender:
   - kontakt@example.com
 ```
 
-Die erste Zeile ist der Name; die übrigen Zeilen werden automatisch erkannt:
-Telefon (beginnt mit `+`/`0` oder `Tel.`), E-Mail (`@`), Web (`www.`/`https:`),
-PLZ + Ort (`12345 …`), Straße (enthält Hausnummer), Rest = Zusatz/Firma.
+Die erste Zeile ist der Name; die übrigen Zeilen werden automatisch erkannt: Telefon (beginnt mit `+`/`0` oder `Tel.`), E-Mail (`@`), Web (`www.`/`https:`), PLZ + Ort (`12345 …`), Straße (enthält Hausnummer), Rest = Zusatz/Firma.
 
 ### Präzise: Einzelfelder
 
@@ -116,16 +96,11 @@ Gewinnen gegenüber der `absender`-Liste, Feld für Feld:
 | `absender_email` | — |
 | `absender_web` | `website` |
 
-Telefon, E-Mail und Web werden normalerweise **automatisch aus der
-`absender`-Liste erkannt** (ein Eintrag pro Zeile, siehe oben); die Einzelfelder
-`absender_telefon`, `absender_email` und `absender_web` (Alias `website`) sind
-der explizite Fallback, wenn du keine `absender`-Liste angibst. Beachte, dass
-`absender_telefon` und `absender_email` keinen separaten englischen Alias haben.
+Telefon, E-Mail und Web werden normalerweise **automatisch aus der `absender`-Liste erkannt** (ein Eintrag pro Zeile, siehe oben); die Einzelfelder `absender_telefon`, `absender_email` und `absender_web` (Alias `website`) sind der explizite Fallback, wenn du keine `absender`-Liste angibst. Beachte, dass `absender_telefon` und `absender_email` keinen separaten englischen Alias haben.
 
 ## Mehrzeilige Werte
 
-`empfaenger`, `absender` und `anlagen` sind YAML-Listen — ein Listenpunkt pro
-Zeile, bequem auch in Obsidians Eigenschaften-Ansicht pflegbar:
+`empfaenger`, `absender` und `anlagen` sind YAML-Listen — ein Listenpunkt pro Zeile, bequem auch in Obsidians Eigenschaften-Ansicht pflegbar:
 
 ```yaml
 empfaenger:
@@ -138,10 +113,8 @@ anlagen:
   - Zeugnisse
 ```
 
-Alternativ wird auch ein YAML-Blockskalar akzeptiert (`empfaenger: |` mit einer
-Adresszeile pro Textzeile).
+Alternativ wird auch ein YAML-Blockskalar akzeptiert (`empfaenger: |` mit einer Adresszeile pro Textzeile).
 
 ## Brieftext
 
-Alles **unterhalb** des Frontmatters ist der Brieftext und wird als Markdown
-gerendert (Absätze, Listen, **fett**/*kursiv*, Überschriften).
+Alles **unterhalb** des Frontmatters ist der Brieftext und wird als Markdown gerendert (Absätze, Listen, **fett**/*kursiv*, Überschriften).

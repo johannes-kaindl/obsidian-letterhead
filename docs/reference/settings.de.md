@@ -2,10 +2,7 @@
 
 > 🇩🇪 Deutsch · [🇬🇧 English](settings.md)
 
-Einstellungen → Community-Plugins → **Letterhead**. Die Plugin-UI folgt der
-Obsidian-App-Sprache (Englisch als Standard, Deutsch lokalisiert); diese
-Referenz nennt die englischen Bezeichnungen und erklärt auf Deutsch. Die
-Sprache des **Briefs** ist davon unabhängig (Einstellung **Letter language**).
+Einstellungen → Community-Plugins → **Letterhead**. Die Plugin-UI folgt der Obsidian-App-Sprache (Englisch als Standard, Deutsch lokalisiert); diese Referenz nennt die englischen Bezeichnungen und erklärt auf Deutsch. Die Sprache des **Briefs** ist davon unabhängig (Einstellung **Letter language**).
 
 ## Layout & Stil
 
@@ -24,15 +21,11 @@ Sprache des **Briefs** ist davon unabhängig (Einstellung **Letter language**).
 | **B · Klassisch** | Serifenschrift (Palatino/Georgia). Traditionell, autoritativ, gediegen-persönlich. |
 | **C · Technisch** | Serifenloser Fließtext mit monospaced Labels in Kopf, Infoblock und Anlagenvermerk. Diszipliniert, gerastert. |
 
-Alle Stile sind reines Schwarz/Grau und lassen die DIN-Geometrie
-(Fensterkuvert-Position) unangetastet.
+Alle Stile sind reines Schwarz/Grau und lassen die DIN-Geometrie (Fensterkuvert-Position) unangetastet.
 
 ## Sender profile (Absender-Profil)
 
-Default-Absender (Name, Company/addition, Street, Postal code and city, Phone,
-Email, Website). Gilt für alle Briefe und ist pro Brief im Frontmatter
-überschreibbar (`absender`-Liste oder `absender_name` usw.). Name (oder Logo)
-erscheint links im Briefkopf, die Kontaktdaten rechts.
+Default-Absender (Name, Company/addition, Street, Postal code and city, Phone, Email, Website). Gilt für alle Briefe und ist pro Brief im Frontmatter überschreibbar (`absender`-Liste oder `absender_name` usw.). Name (oder Logo) erscheint links im Briefkopf, die Kontaktdaten rechts.
 
 | Einstellung | Bedeutung |
 |-------------|-----------|
@@ -60,11 +53,7 @@ erscheint links im Briefkopf, die Kontaktdaten rechts.
 
 ## Frontmatter (per letter)
 
-Eine kompakte Übersicht aller Frontmatter-Felder direkt in den Einstellungen,
-plus Button **Insert frontmatter template** (auch als Befehl
-**Insert letter frontmatter into note**): ergänzt Empfänger, Betreff, Anrede,
-Ort, Datum und Anlagen im Frontmatter der aktiven Notiz, ohne vorhandene Werte
-zu überschreiben. Vollständige Referenz: [Frontmatter-Felder](frontmatter.de.md).
+Eine kompakte Übersicht aller Frontmatter-Felder direkt in den Einstellungen, plus Button **Insert frontmatter template** (auch als Befehl **Insert letter frontmatter into note**): ergänzt Empfänger, Betreff, Anrede, Ort, Datum und Anlagen im Frontmatter der aktiven Notiz, ohne vorhandene Werte zu überschreiben. Vollständige Referenz: [Frontmatter-Felder](frontmatter.de.md).
 
 ## Advanced (Erweitert)
 
@@ -77,9 +66,7 @@ zu überschreiben. Vollständige Referenz: [Frontmatter-Felder](frontmatter.de.m
 
 ### Platzhalter für den Dateinamen
 
-Alles im Feld, was kein Platzhalter ist, bleibt wörtlich stehen — `Brief {datum} —
-{empfaenger}` funktioniert also genau so. Zeichen, die ein Dateisystem ablehnt,
-werden ersetzt; bleibt nichts übrig, greift der Notizname.
+Alles im Feld, was kein Platzhalter ist, bleibt wörtlich stehen — `Brief {datum} — {empfaenger}` funktioniert also genau so. Zeichen, die ein Dateisystem ablehnt, werden ersetzt; bleibt nichts übrig, greift der Notizname.
 
 | Platzhalter | Ergibt |
 |-------------|--------|
@@ -92,15 +79,6 @@ werden ersetzt; bleibt nichts übrig, greift der Notizname.
 
 ### Vorgaben für neue und bestehende Installationen
 
-Neuinstallationen starten mit **Ausgabeziel: Neben die Notiz** und dem
-Dateinamen-Schema **`{datum} {empfaenger}`**. Bestehende Installationen behalten
-das Verhalten, das sie vor diesen Einstellungen hatten — Ausgabeziel **Nicht
-speichern, direkt teilen** und das Schema **`{notiz}`** — ein Update ändert also
-nie stillschweigend, wo deine Briefe landen.
+Neuinstallationen starten mit **Ausgabeziel: Neben die Notiz** und dem Dateinamen-Schema **`{datum} {empfaenger}`**. Bestehende Installationen behalten das Verhalten, das sie vor diesen Einstellungen hatten — Ausgabeziel **Nicht speichern, direkt teilen** und das Schema **`{notiz}`** — ein Update ändert also nie stillschweigend, wo deine Briefe landen.
 
-> **Seit 1.4.0 entfallen:** Die Einstellung **Mobiler Export** bot einmal die Wahl
-> zwischen dem Vektor-PDF und einem HTML-/Quick-Look-Weg. Der Fallback wurde
-> zugunsten des Degradations-Modells abgeschafft (der mobile Export erzeugt immer
-> eine PDF; was die Engine nicht darstellen kann, wird als Hinweis gemeldet). Das
-> Dropdown ist bei einer späteren Aufräumung entfernt worden; der gespeicherte
-> Schlüssel wird weiterhin akzeptiert, damit alte Konfigurationen laden.
+> **Seit 1.4.0 entfallen:** Die Einstellung **Mobiler Export** bot einmal die Wahl zwischen dem Vektor-PDF und einem HTML-/Quick-Look-Weg. Der Fallback wurde zugunsten des Degradations-Modells abgeschafft (der mobile Export erzeugt immer eine PDF; was die Engine nicht darstellen kann, wird als Hinweis gemeldet). Das Dropdown ist bei einer späteren Aufräumung entfernt worden; der gespeicherte Schlüssel wird weiterhin akzeptiert, damit alte Konfigurationen laden.
