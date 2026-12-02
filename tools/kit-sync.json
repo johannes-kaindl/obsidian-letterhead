@@ -29,7 +29,9 @@
         "mermaid-wait",
         "image-source",
         "frontmatter",
-        "print-css"
+        "print-css",
+        "output-target",
+        "link-target"
       ],
       "rewrite": [
         [
@@ -55,7 +57,10 @@
         "fold-case",
         "html-escape",
         "print-document",
-        "i18n"
+        "i18n",
+        "ensure-dir",
+        "bytes-equal",
+        "filename-policy"
       ]
     },
     {
@@ -72,7 +77,11 @@
         "clock",
         "print-to-pdf",
         "inline-images",
-        "plugin-language"
+        "plugin-language",
+        "export-output",
+        "path-reservation",
+        "replace-file-safely",
+        "resolve-link"
       ],
       "rewrite": [
         [

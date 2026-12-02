@@ -108,7 +108,7 @@ Alles wird unter **Einstellungen → Letterhead** eingestellt; CSS ist für nich
 
 Zwei Einstellungen entscheiden, wo die PDF landet und wie sie heißt:
 
-- **Ausgabeziel** — wohin die exportierte PDF geschrieben wird: **neben die Notiz**, in **Obsidians Anhang-Ordner**, in einen **eigenen Ordner** oder gar nicht speichern und **direkt teilen**. Eine vorhandene Datei wird nie überschrieben, sondern um `" (2)"` ergänzt. Gilt für beide PDF-Exporte, nicht für den Druckdialog.
+- **Ausgabeziel** — wohin die exportierte PDF geschrieben wird: **neben die Notiz**, in **Obsidians Anhang-Ordner**, in einen **eigenen Ordner** oder gar nicht speichern und **direkt teilen**. Eine vorhandene Datei wird nie überschrieben, sondern bekommt die nächste freie Nummer (`Name 2.pdf`). Gilt für beide PDF-Exporte, nicht für den Druckdialog.
 - **Dateinamen-Schema** — wie die exportierte PDF heißt und was der Druckdialog vorschlägt. Platzhalter `{notiz}` `{datum}` `{datum_lang}` `{empfaenger}` `{betreff}` `{unserzeichen}`; alles andere im Feld bleibt wörtlich stehen. `{datum}` liefert **YYYY-MM-DD**, damit Briefe im Dateimanager chronologisch sortieren; `{datum_lang}` gibt das Datum so aus, wie es im Brief steht.
 
 Bestehende Installationen behalten ihr bisheriges Verhalten (direkt teilen, `{notiz}`); nur Neuinstallationen starten mit den neuen Vorgaben. Vollständige Referenz: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Letterhead now needs Obsidian 1.15.1 or newer.** Older versions of Obsidian keep the last release that supports them. The settings tab is drawn by Obsidian itself.
 - **Callouts in the vector PDF are drawn as boxes** with their title, no longer as plain quotes (iPhone, iPad, and “Export letter as PDF (vector)”).
 - Control characters in a note’s title or recipient no longer end up in the name of the exported file.
+- A second export of the same letter is now named `Name 2.pdf` instead of `Name (2).pdf`, the way Obsidian numbers files. Nothing is ever overwritten, as before.
+
+### Fixed
+- Images whose link in the letter body is percent-encoded (`My%20Picture.png`) or starts with `./` now appear in the vector PDF instead of a placeholder.
 
 ## [1.13.1] — 2026-11-24
 

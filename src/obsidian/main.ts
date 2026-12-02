@@ -50,8 +50,9 @@ import { renderPdfBytes } from './pdf-route';
 import { isDesktopPrintAvailable, printHtmlToPdf } from '../vendor/kit-obsidian/print-to-pdf';
 import { inlineImages } from '../vendor/kit-obsidian/inline-images';
 import { initPluginLanguage } from '../vendor/kit-obsidian/plugin-language';
+import { resolveLinkTarget } from '../vendor/kit-obsidian/resolve-link';
 import { LetterheadSettingTab } from './settings';
-import { writePdf, resolveOutputPath, type OutputMode } from './output';
+import { writePdf, type OutputMode } from './output';
 import { t } from '../i18n/strings';
 
 // DIN letters are always A4 (matches the reference PAGE_W_PT/PAGE_H_PT).
@@ -377,9 +378,9 @@ export default class LetterheadPlugin extends Plugin {
       // fell through to the vault-link branch below and failed to resolve on
       // iPhone (confirmed via on-device diagnosis, 2026-07-25).
       if (/^(data:|app:|capacitor:|blob:|https?:)/i.test(src)) return await imageToJpeg(src, () => createEl('canvas'), 1600);
-      // Vault-relative wikilink/path → resolve to a resource URL.
-      const dest = this.app.metadataCache.getFirstLinkpathDest(src, sourceFile ? sourceFile.path : '');
-      if (dest) return await imageToJpeg(this.app.vault.getResourcePath(dest), () => createEl('canvas'), 1600);
+      // Vault link or path (alias, anchor, percent encoding, "./") → resource URL.
+      const found = resolveLinkTarget(this.app, src, sourceFile ? sourceFile.path : '');
+      if (found.ok) return await imageToJpeg(this.app.vault.getResourcePath(found.file), () => createEl('canvas'), 1600);
       return null;
     } catch (e) {
       console.error('Letterhead: image decode failed', e);
@@ -509,14 +510,12 @@ export default class LetterheadPlugin extends Plugin {
     const noteDir = model.sourceFile && model.sourceFile.parent ? model.sourceFile.parent.path : '';
     const baseName = this.letterFilename(model);
     const mode = (this.settings.outputMode || 'nextToNote') as OutputMode;
-    /* Resolved outside resolveOutputPath so that stays pure (paperize pattern). */
     const attachmentPath = mode === 'attachmentFolder'
       ? await this.app.fileManager.getAvailablePathForAttachment(`${baseName}.pdf`)
       : '';
-    const resolvedPath = resolveOutputPath(mode, {
-      noteDir, baseName, customFolder: normalizePath(this.settings.outputFolder || ''), attachmentPath,
+    await writePdf(this.app, bytes, mode, {
+      baseName, noteDir, customFolder: normalizePath(this.settings.outputFolder || ''), attachmentPath, isMobile: Platform.isMobile,
     });
-    await writePdf(this.app, bytes, mode, { baseName, resolvedPath, isMobile: Platform.isMobile });
   }
 
   async exportViaPdf(model: LetterModelResolved): Promise<void> {

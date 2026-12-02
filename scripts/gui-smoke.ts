@@ -308,7 +308,7 @@ async function warteAufDatei(pfad: string, fristMs = 12_000): Promise<boolean> {
 }
 
 /** Erzeugte PDFs wieder wegräumen. Der Staging-Vault ist Wegwerfware, aber ein Lauf, der
- *  seine Ausgabe stehen lässt, verfälscht den nächsten: G2 misst die " (2)"-Zählung, und
+ *  seine Ausgabe stehen lässt, verfälscht den nächsten: G2 misst die Zählung „Name 2.pdf“, und
  *  die wäre beim zweiten Mal grün aus dem falschen Grund. */
 function raeumePdfs(vaultDir: string): number {
   let n = 0;
@@ -684,15 +684,15 @@ async function pruefeAblage(cdp: Cdp, vaultDir: string, port: number, vault: str
   );
 
   // Letterhead überschreibt bewusst NICHT (anders als paperize): ein zweiter Export
-  // desselben Briefs bekommt Obsidians " (2)"-Konvention. Ein Überschreiben wäre
+  // desselben Briefs bekommt die nächste freie Nummer („Smoke 2.pdf“, Kit export-output). Ein Überschreiben wäre
   // Datenverlust ohne ein Wort.
   await exportPdf(cdp, 'Smoke.md');
-  const zweit = join(vaultDir, 'Smoke (2).pdf');
+  const zweit = join(vaultDir, 'Smoke 2.pdf');
   const daZweit = await warteAufDatei(zweit, 8000);
   record(
     'G2 zweiter Export überschreibt nicht, sondern zählt hoch',
     daZweit,
-    daZweit ? 'Smoke (2).pdf' : 'keine " (2)"-Datei — wurde der erste Export überschrieben?',
+    daZweit ? 'Smoke 2.pdf' : 'keine „Smoke 2.pdf“ — wurde der erste Export überschrieben?',
   );
 
   // Der Dateiname folgt dem Schema. `{datum} {empfaenger}` ist der Auslieferungs-Default;

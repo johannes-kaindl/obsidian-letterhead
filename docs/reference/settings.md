@@ -59,7 +59,7 @@ A compact overview of all frontmatter fields directly in the settings, plus an *
 
 | Setting | Meaning |
 |---------|---------|
-| **Output target** | Where the exported PDF is written: **Next to the note** · **Obsidian's attachment folder** · **Custom folder** · **Do not save, share directly**. Applies to both PDF exports (**Export letter as PDF** and its vector variant), not to the print dialog — there the OS decides where the file goes. An existing file is never overwritten: a `" (2)"` is appended instead. |
+| **Output target** | Where the exported PDF is written: **Next to the note** · **Obsidian's attachment folder** · **Custom folder** · **Do not save, share directly**. Applies to both PDF exports (**Export letter as PDF** and its vector variant), not to the print dialog — there the OS decides where the file goes. An existing file is never overwritten: the next free number is appended instead (`Name 2.pdf`). |
 | **Custom folder** | Vault-relative target folder, e.g. `Export/Letters`. Only shown when **Output target** is set to *Custom folder* — a field that is inert in the other three modes would be a trap. |
 | **Filename scheme** | Name of the exported PDF, and the name the print dialog proposes. See the placeholder table below. |
 | **Custom CSS (optional)** | Your own CSS for details beyond style + info line; loaded last and wins. The field is pre-filled with a **fully commented-out** (inactive) preset that documents all tokens — uncomment a line to activate it. **Reset preset** restores the initial state after a confirmation and saves your previous CSS to `custom-css-backup.css` in the plugin folder. The vector PDF reads only the plain `--bk-*` values (colours, sizes, gaps). See [theming](theming.md). |

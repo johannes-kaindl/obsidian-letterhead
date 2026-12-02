@@ -109,7 +109,7 @@ Everything is configured in **Settings → Letterhead**; nothing requires CSS. T
 
 Two settings decide where your PDF ends up and what it is called:
 
-- **Output target** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved at all and **shared directly**. An existing file is never overwritten; a `" (2)"` is appended instead. Applies to both PDF exports, not to the print dialog.
+- **Output target** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved at all and **shared directly**. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
 - **Filename scheme** — the name of the exported PDF, and the one the print dialog proposes. Placeholders `{notiz}` `{datum}` `{datum_lang}` `{empfaenger}` `{betreff}` `{unserzeichen}`; anything else in the field is kept literally. `{datum}` yields **YYYY-MM-DD** so letters sort chronologically in a file manager, `{datum_lang}` prints the date as it appears in the letter.
 
 Existing installations keep their previous behaviour (share directly, `{notiz}`); only fresh installations start with the new defaults. Full reference: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).

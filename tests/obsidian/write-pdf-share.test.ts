@@ -12,6 +12,8 @@ vi.mock('../../src/vendor/kit-obsidian/confirm', () => ({ confirmAction: confirm
 
 import { writePdf } from '../../src/obsidian/output';
 
+const SHARE = { baseName: 'Brief', noteDir: '', customFolder: '', attachmentPath: '' };
+
 function fakeApp(initial: Record<string, string>) {
   const files = new Map(Object.entries(initial));
   const adapter = {
@@ -30,7 +32,7 @@ describe("writePdf im Modus 'share'", () => {
 
   it('ersetzt eigene PDF-Reste ohne Rückfrage und schreibt die neue Datei', async () => {
     const { files, app } = fakeApp({ '.letterhead-export/Alt.pdf': 'old' });
-    await writePdf(app, new Uint8Array([1]), 'share', { baseName: 'Brief', resolvedPath: null });
+    await writePdf(app, new Uint8Array([1]), 'share', SHARE);
     expect(confirm).not.toHaveBeenCalled();
     expect([...files.keys()]).toEqual(['.letterhead-export/Brief.pdf']);
   });
@@ -38,7 +40,7 @@ describe("writePdf im Modus 'share'", () => {
   it('fragt vor dem Löschen fremder Dateien und lässt sie bei Nein liegen', async () => {
     confirm.mockResolvedValue(false);
     const { files, app } = fakeApp({ '.letterhead-export/notiz.txt': 'x' });
-    await writePdf(app, new Uint8Array([1]), 'share', { baseName: 'Brief', resolvedPath: null });
+    await writePdf(app, new Uint8Array([1]), 'share', SHARE);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(files.has('.letterhead-export/notiz.txt')).toBe(true);
     expect(files.has('.letterhead-export/Brief.pdf')).toBe(true);
@@ -47,14 +49,14 @@ describe("writePdf im Modus 'share'", () => {
   it('löscht Fremdes nach Ja', async () => {
     confirm.mockResolvedValue(true);
     const { files, app } = fakeApp({ '.letterhead-export/notiz.txt': 'x' });
-    await writePdf(app, new Uint8Array([1]), 'share', { baseName: 'Brief', resolvedPath: null });
+    await writePdf(app, new Uint8Array([1]), 'share', SHARE);
     expect(files.has('.letterhead-export/notiz.txt')).toBe(false);
   });
 
   it('meldet einen Schreibfehler mit der eigenen Meldung', async () => {
     const { app } = fakeApp({});
     (app as unknown as { vault: { adapter: { writeBinary: () => Promise<void> } } }).vault.adapter.writeBinary = async () => { throw new Error('disk'); };
-    await writePdf(app, new Uint8Array([1]), 'share', { baseName: 'Brief', resolvedPath: null });
-    expect(notices).toContain('Letterhead: Could not hand the file to the system.');
+    await writePdf(app, new Uint8Array([1]), 'share', SHARE);
+    expect(notices).toEqual(['Letterhead: Could not hand the file to the system.']);
   });
 });
