@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.

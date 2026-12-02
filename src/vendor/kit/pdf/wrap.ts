@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/wrap.ts
 // Pure PDF line wrapping (AFM-accurate). No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js

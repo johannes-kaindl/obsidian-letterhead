@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.116.0",
-  "sha": "5c9982e",
+  "version": "0.117.0",
+  "sha": "23393a7",
   "vendored": "pdf/*.ts, vault-path.ts, mermaid-wait.ts, image-source.ts, frontmatter.ts, print-css.ts, output-target.ts, link-target.ts",
   "code_kit_version": "0.97.0",
   "code_kit_sha": "d472452",

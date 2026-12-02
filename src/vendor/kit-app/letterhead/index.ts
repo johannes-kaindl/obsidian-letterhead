@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead als App im Kit (Welle 41, Umzug obsidian-letterhead): der Einstieg `mountLetterhead(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLetterhead`), `styles.css` (Kopie von
 // `LETTERHEAD_CSS`) und Doku; alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/letterhead/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
 //

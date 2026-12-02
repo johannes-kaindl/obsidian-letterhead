@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.116.0",
-  "sha": "5c9982e",
+  "version": "0.117.0",
+  "sha": "23393a7",
   "vendored": "help-setting.ts, confirm.ts, share-export.ts, setting-body-host.ts, clock.ts, print-to-pdf.ts, inline-images.ts, plugin-language.ts, export-output.ts, path-reservation.ts, replace-file-safely.ts, resolve-link.ts, render-note.ts",
   "note": "Verbatim snapshot. Never hand-edit. Re-vendor via tools/sync-kit.sh (Werkzeug: ../tools/kit-sync, Pins in tools/kit-sync.json).",
   "license": "AGPL-3.0-or-later"
