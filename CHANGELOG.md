@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.14.0] — 2026-12-02
+
 ### Changed
 - **Letterhead now needs Obsidian 1.15.1 or newer.** Older versions of Obsidian keep the last release that supports them. The settings tab is drawn by Obsidian itself.
 - **Callouts in the vector PDF are drawn as boxes** with their title, no longer as plain quotes (iPhone, iPad, and “Export letter as PDF (vector)”).
