@@ -1,7 +1,8 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.
-import { defineStrings } from '../vendor/kit/i18n';
+import { defineStrings } from '../../kit/i18n';
 
 /** English UI strings — canonical source; every key must exist here. */
 const en = {
@@ -237,6 +238,10 @@ export const UI_STRINGS = { en, de };
 /** Every valid UI string key (as defined by the English table). */
 export type UiStringKey = keyof typeof en;
 
+/** Kit-Konvention: die Tabellen je Sprache (`mountLetterhead` reicht sie an `initPluginLanguage`). */
+export const LETTERHEAD_STRINGS_EN: Record<string, string> = en;
+export const LETTERHEAD_STRINGS_DE: Record<string, string> = de;
+
 defineStrings(UI_STRINGS);
 
-export { t, getLang } from '../vendor/kit/i18n';
+export { t, getLang } from '../../kit/i18n';

@@ -1,11 +1,13 @@
 ---
 paths:
-  - "src/obsidian/main.ts"
-  - "src/obsidian/html-engine.ts"
-  - "src/obsidian/output.ts"
+  - "src/vendor/kit-app/letterhead/obsidian/app.ts"
+  - "src/vendor/kit-app/letterhead/obsidian/html-engine.ts"
+  - "src/vendor/kit-app/letterhead/obsidian/output.ts"
 ---
 
 # Export und Druck — Gotchas
+
+Der Code liegt im obsidian-kit (`src/apps/letterhead`, Tests `tests/apps/letterhead/`) und ist hier nur vendort: geändert wird dort, dann neu vendoren.
 
 Aufbau der beiden Export-Wege: `docs/internal/architecture.md`.
 

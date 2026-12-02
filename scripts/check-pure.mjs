@@ -1,4 +1,4 @@
-// `src/core/` und der vendored Kit-Code muessen frei von obsidian-Importen bleiben —
+// Der vendored Kit-Code samt dem reinen Teil der App muss frei von obsidian-Importen bleiben —
 // das ist die Zusicherung, dass die Rechenlogik in Node/vitest testbar ist.
 //
 // Bewusst ein Script statt eines grep-Einzeilers in package.json: der Einzeiler
@@ -13,11 +13,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOTS = ["src/core", "src/vendor"];
+const ROOTS = ["src/vendor"];
 // kit-obsidian vendors Kit code from obsidian-kit's src/obsidian/ tree (not
 // src/pure/) — it is Obsidian-dependent by design, same as this repo's own
 // src/obsidian/ (which sits outside ROOTS and is exempt for the same reason).
-const EXCLUDED = ["src/vendor/kit-obsidian"];
+// Die App letterhead (vendort unter kit-app/) trägt ihre reine Hälfte in `core/` und `strings.ts`; `obsidian/`, `index.ts` und `css.ts` hängen an Obsidian.
+const EXCLUDED = ["src/vendor/kit-obsidian", "src/vendor/kit-app/letterhead/obsidian", "src/vendor/kit-app/letterhead/index.ts"];
 const FORBIDDEN = /(?:from|import)\s*\(?\s*["']obsidian(\/[^"']*)?["']/;
 
 function walk(dir) {

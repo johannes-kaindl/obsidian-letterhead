@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -25,22 +26,22 @@
  * ------------------------------------------------------------------ */
 
 import { App, Notice, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from 'obsidian';
-import { t, getLang } from '../i18n/strings';
+import { t, getLang } from '../strings';
 import {
   DEFAULT_SETTINGS, STILE, LETTER_LABELS,
   type LetterheadSettings, type SenderSettings,
 } from '../core/model';
 import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE } from '../core/filename';
 import { normStil, normSprache } from '../core/frontmatter';
-import { PRESET_CSS } from './html-engine';
-import { confirmAction } from '../vendor/kit-obsidian/confirm';
-import { helpSettingDefinitionFor } from '../vendor/kit-obsidian/help-setting';
-import { settingBodyHost } from '../vendor/kit-obsidian/setting-body-host';
+import { PRESET_STYLESHEET } from './html-engine';
+import { confirmAction } from '../../../kit-obsidian/confirm';
+import { helpSettingDefinitionFor } from '../../../kit-obsidian/help-setting';
+import { settingBodyHost } from '../../../kit-obsidian/setting-body-host';
 
-/** Minimal shape the settings tab needs from the plugin instance. The
- *  full plugin class (LetterheadPlugin) is ported in Task D4; this local
- *  interface avoids a circular import between main.ts and settings.ts. */
+/** What the settings tab needs from the app (`LetterheadApp`); the local interface keeps the import one-way. */
 export interface LetterheadSettingTabHost {
+  /** The real plugin: Obsidian builds the tab around it. */
+  plugin: Plugin;
   settings: LetterheadSettings;
   manifest: { dir?: string };
   saveSettings(): Promise<void>;
@@ -48,21 +49,18 @@ export interface LetterheadSettingTabHost {
 }
 
 export class LetterheadSettingTab extends PluginSettingTab {
-  plugin: LetterheadSettingTabHost;
+  host: LetterheadSettingTabHost;
 
-  constructor(app: App, plugin: LetterheadSettingTabHost) {
-    // PluginSettingTab's constructor is typed against the real `Plugin`
-    // class; `plugin` here is only the subset of the plugin the tab
-    // needs (see LetterheadSettingTabHost), so we cast at the boundary.
-    super(app, plugin as unknown as Plugin);
-    this.plugin = plugin;
+  constructor(app: App, host: LetterheadSettingTabHost) {
+    super(app, host.plugin);
+    this.host = host;
   }
 
   /** Single source of truth. Called fresh on every render/update, so the
    *  dynamic placeholders/descriptions (style-dependent font defaults, the
    *  language-dependent closing, the auto return address) are recomputed. */
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const s = this.plugin.settings;
+    const s = this.host.settings;
 
     const stilTokens = (STILE[(normStil(s.stil) || 'sachlich') as keyof typeof STILE] || STILE.sachlich).tokens;
     const letterLabels = LETTER_LABELS[(normSprache(s.briefSprache) || 'de') as keyof typeof LETTER_LABELS] || LETTER_LABELS.de;
@@ -134,7 +132,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
         heading: t('head_fm'),
         items: [
           { name: t('set_insertfm'), desc: t('set_insertfm_desc'),
-            render: (setting) => { setting.addButton((b) => b.setButtonText(t('btn_insertfm')).setCta().onClick(() => this.plugin.insertFrontmatterTemplate())); } },
+            render: (setting) => { setting.addButton((b) => b.setButtonText(t('btn_insertfm')).setCta().onClick(() => this.host.insertFrontmatterTemplate())); } },
           { name: '', render: (setting) => this.renderFmTable(setting) },
         ],
       },
@@ -170,21 +168,21 @@ export class LetterheadSettingTab extends PluginSettingTab {
   /** Reset the custom CSS to the commented preset — after a confirm, and only after the
    *  current CSS is safe in `custom-css-backup.css` next to the plugin (Schnappschuss). */
   private async resetPreset(): Promise<void> {
-    const s = this.plugin.settings;
-    if (s.customCss === PRESET_CSS) return;
+    const s = this.host.settings;
+    if (s.customCss === PRESET_STYLESHEET) return;
     const ok = await confirmAction(this.app, {
       title: t('confirm_preset_title'), message: t('confirm_preset'),
       confirmLabel: t('btn_preset'), cancelLabel: t('btn_cancel'),
     });
     if (!ok) return;
     try {
-      await this.app.vault.adapter.write(`${this.plugin.manifest.dir ?? ''}/custom-css-backup.css`, s.customCss);
+      await this.app.vault.adapter.write(`${this.host.manifest.dir ?? ''}/custom-css-backup.css`, s.customCss);
     } catch {
       new Notice(t('notice_preset_backup_failed'));
       return;
     }
-    s.customCss = PRESET_CSS;
-    await this.plugin.saveSettings();
+    s.customCss = PRESET_STYLESHEET;
+    await this.host.saveSettings();
     this.update();
     new Notice(t('notice_preset_done'));
   }
@@ -220,8 +218,8 @@ export class LetterheadSettingTab extends PluginSettingTab {
   /** The custom-CSS editor — a nameless row whose control is a tall textarea. */
   private renderCssTextArea(setting: Setting): void {
     setting.addTextArea((x) => {
-      x.setValue(this.plugin.settings.customCss)
-        .onChange(async (v) => { this.plugin.settings.customCss = v; await this.plugin.saveSettings(); });
+      x.setValue(this.host.settings.customCss)
+        .onChange(async (v) => { this.host.settings.customCss = v; await this.host.saveSettings(); });
       x.inputEl.rows = 12;
       x.inputEl.addClass('briefkopf-css-input');
     });
@@ -230,7 +228,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
   /* --- value binding (overrides; framework default never used) ---- */
 
   getControlValue(key: string): unknown {
-    const s = this.plugin.settings;
+    const s = this.host.settings;
     if (key.startsWith('sender.')) return s.sender[key.slice(7) as keyof SenderSettings] || '';
     switch (key) {
       case 'theme': return s.theme;
@@ -260,10 +258,10 @@ export class LetterheadSettingTab extends PluginSettingTab {
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
-    const s = this.plugin.settings;
+    const s = this.host.settings;
     if (key.startsWith('sender.')) {
       s.sender[key.slice(7) as keyof SenderSettings] = String(value);
-      await this.plugin.saveSettings();
+      await this.host.saveSettings();
       return;
     }
     switch (key) {
@@ -293,11 +291,11 @@ export class LetterheadSettingTab extends PluginSettingTab {
       case 'filenameTemplate': s.filenameTemplate = String(value); break;
       // These change other rows' placeholders or a row's visibility, so the
       // tab must re-render after saving (old code called this.display()).
-      case 'stil': s.stil = String(value); await this.plugin.saveSettings(); this.update(); return;
-      case 'briefSprache': s.briefSprache = String(value); await this.plugin.saveSettings(); this.update(); return;
-      case 'outputMode': s.outputMode = String(value); await this.plugin.saveSettings(); this.update(); return;
+      case 'stil': s.stil = String(value); await this.host.saveSettings(); this.update(); return;
+      case 'briefSprache': s.briefSprache = String(value); await this.host.saveSettings(); this.update(); return;
+      case 'outputMode': s.outputMode = String(value); await this.host.saveSettings(); this.update(); return;
       default: return;
     }
-    await this.plugin.saveSettings();
+    await this.host.saveSettings();
   }
 }

@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "5c9982e"
     },
     "code-kit": {
       "ref": "0.97.0"
@@ -71,8 +71,6 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
-        "settings_walker",
-        "folder-suggest",
         "help-setting",
         "confirm",
         "share-export",
@@ -99,12 +97,81 @@
       ]
     },
     {
-      "dir": "tests/vendor/kit",
+      "dir": "src/vendor/kit-app/letterhead",
       "source": "obsidian-kit",
-      "from": "src/testing",
+      "from": "src/apps/letterhead",
       "modules": [
-        "linear-probe"
-      ]
+        "index",
+        "strings",
+        "css"
+      ],
+      "rewrite": [
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/letterhead/core",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/letterhead/core",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/letterhead/obsidian",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/letterhead/obsidian",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
     }
   ]
 }

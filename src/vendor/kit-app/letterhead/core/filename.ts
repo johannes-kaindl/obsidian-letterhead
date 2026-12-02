@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Configurable filename scheme for exported / printed letters.
  *  Pure: no obsidian import (check:pure).
@@ -21,8 +22,8 @@
  *  code-kit 0.23.0, bit-identical to the inline `clip` they replaced.
  * ------------------------------------------------------------------ */
 
-import { buildFilename as fillTemplate, clipText, sanitizeFilename } from '../vendor/kit/filename-template';
-import { localDate } from '../vendor/kit/local-stamp';
+import { buildFilename as fillTemplate, clipText, sanitizeFilename } from '../../../kit/filename-template';
+import { localDate } from '../../../kit/local-stamp';
 
 /** Kit-side sanitizer, re-exported so callers and tests keep one import. Its
  *  `INVALID` class is byte-identical to the one that used to live here, and the

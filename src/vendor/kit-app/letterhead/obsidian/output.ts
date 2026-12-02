@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF output — hand the finished PDF bytes to the configured target.
  *
@@ -11,12 +12,12 @@
  * ------------------------------------------------------------------ */
 
 import { Notice, type App } from 'obsidian';
-import { t, getLang } from '../i18n/strings';
-import type { OutputDestination } from '../vendor/kit/output-target';
-import { writeExportOutput } from '../vendor/kit-obsidian/export-output';
+import { t, getLang } from '../strings';
+import type { OutputDestination } from '../../../kit/output-target';
+import { writeExportOutput } from '../../../kit-obsidian/export-output';
 import {
   shareFile, SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN, type ShareExportStrings,
-} from '../vendor/kit-obsidian/share-export';
+} from '../../../kit-obsidian/share-export';
 
 /* Hidden scratch dir for the transient share export. */
 const EXPORT_DIR = '.letterhead-export';

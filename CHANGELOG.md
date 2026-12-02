@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- The field reference in the settings keeps the same inner spacing as the rows around it.
+- Letterhead’s code now lives in the shared library the author’s plugins are built from; the plugin itself only starts it. Export, preview and settings behave as before.
+
 ## [1.14.0] — 2026-12-02
 
 ### Changed

@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Body-IR — cursor hand-off (main.js.reference:1996-2033).
  *
@@ -13,9 +14,9 @@
  *  Frame-element spacing is VERBATIM from the reference — do not drift.
  * ------------------------------------------------------------------ */
 
-import { layoutDocument, type Block, type DrawOp } from '../vendor/kit/pdf';
-import { wrapRuns, type WrapRun } from '../vendor/kit/pdf/wrap';
-import { mmToPt, yTopMmToPt, pageSizePt } from '../vendor/kit/pdf/geometry';
+import { layoutDocument, type Block, type DrawOp } from '../../../kit/pdf';
+import { wrapRuns, type WrapRun } from '../../../kit/pdf/wrap';
+import { mmToPt, yTopMmToPt, pageSizePt } from '../../../kit/pdf/geometry';
 import {
   styleFonts,
   STILE,

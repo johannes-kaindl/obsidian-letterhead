@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings, styles ("Stile"), DIN geometry, and the letterhead ->
  *  kit-engine LayoutOptions bridge.
@@ -14,11 +15,11 @@
  *  to the kit engine's LayoutOptions for rendering the Markdown body.
  * ------------------------------------------------------------------ */
 
-import { mmToPt, hexToRgb01 } from '../vendor/kit/pdf/geometry';
-import { DEFAULT_OPTIONS, type LayoutOptions, type FontChoice } from '../vendor/kit/pdf';
+import { mmToPt, hexToRgb01 } from '../../../kit/pdf/geometry';
+import { DEFAULT_OPTIONS, type LayoutOptions, type FontChoice } from '../../../kit/pdf';
 import { normStil, asText } from './frontmatter';
 import { DEFAULT_FILENAME_TEMPLATE } from './filename';
-import { isHexColor } from '../vendor/kit/css-color';
+import { isHexColor } from '../../../kit/css-color';
 
 export { hexToRgb01 };
 
@@ -366,8 +367,8 @@ export function dinGeometry(dinForm: string): DinGeometry {
 export function parseLenPt(v: unknown, fallbackPt: number): number {
   const s = asText(v).trim();
   let m: RegExpExecArray | null;
-  if ((m = /^(-?[\d.]+)\s*mm$/.exec(s))) return mmToPt(parseFloat(m[1]));
-  if ((m = /^(-?[\d.]+)\s*pt$/.exec(s))) return parseFloat(m[1]);
+  if ((m = /^(-?[\d.]+)\s*mm$/.exec(s))) return mmToPt(parseFloat(m[1] ?? ''));
+  if ((m = /^(-?[\d.]+)\s*pt$/.exec(s))) return parseFloat(m[1] ?? '');
   const n = parseFloat(s);
   return isFinite(n) ? n : fallbackPt;
 }

@@ -45,3 +45,7 @@ Letterheads teuerste Defekte lagen in der Naht zwischen Obsidian und der puren E
 ## SDD-Artefakte außerhalb des Repos
 
 Specs, Pläne und Task-Reports liegen nicht im öffentlichen Repo, sondern im Arbeitskontext des Maintainers (CORE-META-14): Sie tragen Vault-Pfade und Schwester-Repo-Interna, die hier niemandem nützen. Das Repo behält die Design-Essenz in diesen beiden Dateien und in `CHANGELOG.md`. Keine absoluten Pfade außerhalb des Repos in committete Dateien; Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`).
+
+## Der Code liegt im Kit (Welle 41, 2026-12-03)
+
+Das Plugin trägt nur noch `src/obsidian/main.ts`; die App `letterhead` liegt im obsidian-kit (`src/apps/letterhead`) und wird vendort (Zielbild Johannes 2026-12-02: Plugins vendoren nur, auch Fachlogik bei einem Verbraucher). Preis: jede Fachänderung braucht Kit-Branch, Kit-Gate, Tag und Neu-Vendoring.

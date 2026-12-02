@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Frontmatter field resolution (German-first, with aliases)
  *
@@ -5,7 +6,7 @@
  *  escaping come from code-kit (`frontmatter-field`, `html-escape`).
  * ------------------------------------------------------------------ */
 
-import { escapeHtmlText } from '../vendor/kit/html-escape';
+import { escapeHtmlText } from '../../../kit/html-escape';
 
 export function normSprache(v: unknown): string | null {
   if (v == null) return null;
@@ -35,7 +36,7 @@ export function normInfozeile(v: unknown): string | null {
   return null;
 }
 
-export const ALIASES: Record<string, string[]> = {
+export const ALIASES = {
   recipient:   ['empfaenger', 'empfänger', 'recipient', 'an', 'to', 'adresse', 'anschrift'],
   betreff:     ['betreff', 'subject', 're'],
   anrede:      ['anrede', 'salutation', 'greeting'],
@@ -61,7 +62,7 @@ export const ALIASES: Record<string, string[]> = {
   sTelefon:    ['absender_telefon', 'absendertelefon'],
   sEmail:      ['absender_email', 'absenderemail'],
   sWeb:        ['absender_web', 'absenderweb', 'website']
-};
+} satisfies Record<string, string[]>;
 
 /** Setting and frontmatter VALUES are compared without case and separators ("de-DE" = "dede"). Keys are the kit's job
  *  (code-kit `frontmatter-field`: `buildFmIndex`, `getField`). */
@@ -104,7 +105,7 @@ export interface AbsenderLines {
 export function parseAbsenderLines(lines: string[]): AbsenderLines {
   const r: AbsenderLines = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '', email: '', web: '' };
   if (!lines || lines.length === 0) return r;
-  r.name = lines[0];
+  r.name = lines[0] ?? '';
   for (const line of lines.slice(1)) {
     if (!r.email && /@/.test(line)) r.email = line.replace(/^e-?mail\s*:?\s*/i, '');
     else if (!r.web && /^(www\.|https?:\/\/)/i.test(line)) r.web = line;

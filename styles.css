@@ -1,3 +1,4 @@
+/* Kopie von LETTERHEAD_CSS (obsidian-kit src/apps/letterhead/css.ts, vendort nach src/vendor/kit-app/letterhead/css.ts). Nicht von Hand ändern; Änderungen im Kit. */
 /* Briefkopf – in-app styles only.
    The actual letter styling is generated at runtime in main.js
    (themes "DIN 5008" + "Modern") and injected into the print/preview
@@ -23,15 +24,6 @@
 .briefkopf-css-input {
   width: 100%;
   font-family: var(--font-monospace);
-}
-
-/* A settings row repurposed as a plain block container (intro paragraph,
-   frontmatter table): the "setting-item" flex class is stripped so children
-   stack top-to-bottom instead of becoming flex children. */
-.bk-settings-host {
-  display: block;
-  padding: 0;
-  border: none;
 }
 
 /* compact frontmatter field reference in the settings tab */
@@ -69,13 +61,22 @@
   border: 0;
 }
 
-/* Render host of the letter body: in the document, in view, invisible (Obsidian draws Mermaid and Bases only there).
-   ORIGIN: obsidian-kit#0.116.0, RENDER_NOTE_CSS from src/obsidian/render-note.ts; whoever re-vendors render-note.ts copies
-   this line by hand. */
+/* Blockzeile in den Einstellungen: Innenabstand und Trennlinie in der Kartengruppe (Kit: SETTING_BODY_HOST_CSS); die eigene Regel .bk-settings-host entfiel. */
+/* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
+.setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
+.setting-group .okit-setting-body:not(.setting-item):not(:first-child)::before {
+  content: ""; position: absolute; top: calc(-1 * var(--border-width)); inset-inline: var(--setting-items-padding-x);
+  border-top: var(--setting-items-divider-width) solid var(--setting-items-divider-color);
+}
+/* Eigene Zeilen im Block stehen schon eingerückt: ihr seitlicher Abstand entfällt, auch in einer Hülle. */
+.setting-group .okit-setting-body:not(.setting-item) > * { --setting-items-padding-x: 0px; }
+/* Anderer Inhalt bekommt oben und unten den Zeilenabstand; steht vorn oder hinten eine eigene Zeile, bringt sie ihn mit. */
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) { margin-top: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) { margin-bottom: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+/* Unsichtbarer Render-Host im Sichtbereich (Kit: RENDER_NOTE_CSS). */
 .okit-render-note-host { position: fixed; left: 0; top: 0; width: var(--okit-render-width, 800px); opacity: 0; pointer-events: none; z-index: -1; }
-
-/* Invisible host for the desktop PDF export (Kit print module).
-   ORIGIN: obsidian-kit#0.82.2, PRINT_TO_PDF_CSS from src/obsidian/print-to-pdf.ts.
-   The Kit exports the CSS as a string and the consumer copies it; whoever re-vendors
-   print-to-pdf.ts copies this block by hand. No "webview" selector (store lint). */
+/* Unsichtbarer Host für den Desktop-Druckweg (Kit: PRINT_TO_PDF_CSS). Kein Selektor „webview“ (Store-Lint). */
 .okit-print-host { position: fixed; left: -10000px; top: 0; width: 794px; height: 1123px; }

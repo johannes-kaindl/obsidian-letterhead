@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF · Letterhead HEAD pass — sender/contact, head separator,
  *  address field, info-block/date line, fold+hole marks — as absolute
@@ -13,9 +14,9 @@
  *  alter any numeric value or offset.
  * ------------------------------------------------------------------ */
 
-import { mmToPt, yTopMmToPt, pageSizePt, PT_PER_MM } from '../vendor/kit/pdf/geometry';
-import { textWidthPt } from '../vendor/kit/pdf/metrics';
-import type { DrawOp } from '../vendor/kit/pdf';
+import { mmToPt, yTopMmToPt, pageSizePt, PT_PER_MM } from '../../../kit/pdf/geometry';
+import { textWidthPt } from '../../../kit/pdf/metrics';
+import type { DrawOp } from '../../../kit/pdf';
 import { dinGeometry, hexToRgb01, parseLenPt, styleFonts, resolveTokens, STILE, type LetterModel, type LetterheadSettings } from './model';
 import { normStil, asText } from './frontmatter';
 
@@ -139,7 +140,7 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
     if (model.senderZusatz) T(0, nameX, baseAt(nameTop + (nameLines.length - 1) * nameLineMm + mmDown(nameSz) + 1.2, 9), model.senderZusatz, fonts.body, 9, MUTED);
   }
   for (let i = 0; i < contact.length; i++) {
-    const wpt = textWidthPt(fonts.body, contactPt, contact[i]);
+    const wpt = textWidthPt(fonts.body, contactPt, contact[i] ?? '');
     T(0, rightEdge - wpt, baseAt(headTopMm + mmDown(i * contactPt * 1.4), contactPt), contact[i], fonts.body, contactPt, MUTED);
   }
 
@@ -183,9 +184,9 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
     const ix = rightEdge - mmToPt(64);
     for (let i = 0; i < rows.length; i++) {
       const yMm = g.infoTopMm + mmDown(i * 9 * 1.35);
-      T(0, ix, baseAt(yMm, 9), rows[i][0], fonts.body, 9, MUTED);
-      const vw = textWidthPt(fonts.body, 9, String(rows[i][1]));
-      T(0, rightEdge - vw, baseAt(yMm, 9), String(rows[i][1]), fonts.body, 9);
+      T(0, ix, baseAt(yMm, 9), rows[i]?.[0] ?? '', fonts.body, 9, MUTED);
+      const vw = textWidthPt(fonts.body, 9, String(rows[i]?.[1]));
+      T(0, rightEdge - vw, baseAt(yMm, 9), String(rows[i]?.[1]), fonts.body, 9);
     }
   }
 

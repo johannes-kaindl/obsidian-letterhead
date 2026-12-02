@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for
@@ -8,10 +9,10 @@
  *                             envelope-window-critical — every value kept
  *                             exactly as in the reference)
  *    PRINT_WRAPPER_CSS      — 629-644
- *    STANDALONE_WRAPPER_CSS — 645-655
+ *    STANDALONE_WRAPPER_STYLESHEET — 645-655
  *    buildStandaloneDoc     — 656-664
- *    SCREEN_PREVIEW_CSS     — 665-679
- *    PRESET_CSS             — 680-721
+ *    SCREEN_PREVIEW_STYLESHEET     — 665-679
+ *    PRESET_STYLESHEET             — 680-721
  *    buildLetterHtml        — 1010-1094 (was `buildLetterHtml(m)`, a method
  *                             on the plugin class; ported as a standalone
  *                             function. The rendered Markdown body reached
@@ -33,8 +34,8 @@
 
 import { Modal, Notice, type App } from 'obsidian';
 import { esc, escLines, normStil, toLines } from '../core/frontmatter';
-import { CSP_PRINT_WEBVIEW } from '../vendor/kit/csp';
-import { CALLOUT_ALIASES, CALLOUT_COLORS, calloutColor } from '../vendor/kit/pdf/callout-kinds';
+import { CSP_PRINT_WEBVIEW } from '../../../kit/csp';
+import { CALLOUT_ALIASES, CALLOUT_COLORS, calloutColor } from '../../../kit/pdf/callout-kinds';
 import {
   STILE,
   resolveTokens,
@@ -45,7 +46,7 @@ import {
   PRINT_MARGIN_TOP_FOLLOW_MM,
   PRINT_MARGIN_BOTTOM_MM
 } from '../core/model';
-import { t } from '../i18n/strings';
+import { t } from '../strings';
 
 /* ------------------------------------------------------------------ *
  *  buildCss — main.js.reference:505-628
@@ -217,7 +218,8 @@ export function buildCss(s: LetterheadSettings, stilKey: string | null | undefin
    `@page:first` is more specific than `@page` anyway. The fallbacks keep the
    margins valid if the tokens are missing (buildStandaloneDoc with bare css).
    main.js.reference:645-655 */
-export const STANDALONE_WRAPPER_CSS = `
+/* Die Laufzeit-Stylesheets dieses Moduls heißen „…_STYLESHEET“: die Endung „_CSS“ steht im Kit für Texte, die ein Plugin in seine styles.css kopiert. */
+export const STANDALONE_WRAPPER_STYLESHEET = `
   @page{ size:A4; margin:var(--bk-print-margin-top-follow, ${PRINT_MARGIN_TOP_FOLLOW_MM}mm) 0 var(--bk-print-margin-bottom, ${PRINT_MARGIN_BOTTOM_MM}mm) 0; }
   @page:first{ margin-top:var(--bk-print-margin-top, ${PRINT_MARGIN_TOP_MM}mm); }
   html, body{ margin:0; padding:0; background:#fff; }
@@ -234,7 +236,7 @@ export function buildStandaloneDoc(letterHtml: string, css: string): string {
     `<meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<title>Brief</title>` +
-    `<style>${css}${STANDALONE_WRAPPER_CSS}</style>` +
+    `<style>${css}${STANDALONE_WRAPPER_STYLESHEET}</style>` +
     `</head><body>${letterHtml}</body></html>`;
 }
 
@@ -248,7 +250,7 @@ export function buildChromiumDoc(letterHtml: string, css: string): string {
 }
 
 /* main.js.reference:665-679 */
-export const SCREEN_PREVIEW_CSS = `
+export const SCREEN_PREVIEW_STYLESHEET = `
   html,body{ margin:0; padding:0; }
   body{ background:#d9d9d9; padding:14px 0; }
   .bk-letter{ margin:0; }
@@ -270,7 +272,7 @@ export const SCREEN_PREVIEW_CSS = `
 /* Inert (fully commented) starter that pre-fills the Custom CSS field.
    "Reset preset" restores it. Kept identical to presets/briefkopf-theme.css.
    main.js.reference:680-721 */
-export const PRESET_CSS = `/* =====================================================================
+export const PRESET_STYLESHEET = `/* =====================================================================
    Briefkopf – Custom CSS (optionaler Feinschliff)
    ---------------------------------------------------------------------
    Alles unten ist auskommentiert und damit wirkungslos. Zum Aktivieren
@@ -583,7 +585,7 @@ export class LetterheadPreviewModal extends Modal {
        does not exist inside the frame's own realm, so calling it here would
        throw at runtime and be swallowed by the catch below. */
     frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8">
-      <style>${this.css}${SCREEN_PREVIEW_CSS}</style><style id="bk-fit"></style></head>
+      <style>${this.css}${SCREEN_PREVIEW_STYLESHEET}</style><style id="bk-fit"></style></head>
       <body><div id="bk-preview-stage">${this.html}</div></body></html>`;
 
     /* Slice the flowing letter into A4 sheets — same cut positions as the

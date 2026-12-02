@@ -1,3 +1,4 @@
+// vendored from obsidian-kit@0.116.0, src/apps/letterhead/obsidian/pdf-route.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Weg des Haupt-Exportbefehls: am Desktop das Kit-Druckmodul (Chromium-PDF
  *  aus dem HTML-Brief, Datei ohne Dialog), sonst die Vektor-Engine.
@@ -9,7 +10,7 @@
  * ------------------------------------------------------------------ */
 
 import { Notice } from 'obsidian';
-import { t } from '../i18n/strings';
+import { t } from '../strings';
 
 export interface PdfRoute {
   /** `null` = es gibt keinen Druckweg (Telefon, kein <webview>). */
