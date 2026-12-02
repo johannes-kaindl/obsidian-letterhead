@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Images whose link in the letter body is percent-encoded (`My%20Picture.png`) or starts with `./` now appear in the vector PDF instead of a placeholder.
+- The vector PDF no longer waits forever when an image in the letter sits on a server that never answers; after 10 seconds the export goes on.
 
 ## [1.13.1] — 2026-11-24
 

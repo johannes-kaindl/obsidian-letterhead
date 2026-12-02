@@ -23,7 +23,7 @@
  *  (check:pure only restricts src/core and src/vendor).
  * ------------------------------------------------------------------ */
 
-import { Plugin, Notice, Platform, normalizePath, type TFile } from 'obsidian';
+import { Plugin, Notice, Component, MarkdownRenderer, Platform, normalizePath, type TFile } from 'obsidian';
 
 import { layoutHead } from '../core/head-layout';
 import { layoutBody } from '../core/body-ir';
@@ -37,7 +37,9 @@ import { dinGeometry, DEFAULT_SETTINGS, LETTER_LABELS, type LetterheadSettings }
 import { ALIASES, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
 import { buildFmIndex, getField } from '../vendor/kit/frontmatter-field';
 import { splitFrontmatter } from '../vendor/kit/frontmatter';
-import { withRenderedNote, type RenderNoteFinding } from '../vendor/kit-obsidian/render-note';
+import { withRenderedNote, RENDER_NOTE_TIMEOUT_MS, type RenderNoteFinding } from '../vendor/kit-obsidian/render-note';
+import { realClock } from '../vendor/kit-obsidian/clock';
+import { withTimeout } from '../vendor/kit/timeout';
 
 import { PdfWriter, type PdfPage } from '../vendor/kit/pdf/writer';
 import { mmToPt, yTopMmToPt, pageSizePt } from '../vendor/kit/pdf/geometry';
@@ -414,7 +416,7 @@ export default class LetterheadPlugin extends Plugin {
       }
     }
 
-    // 4. Body: Markdown → DOM (kit `withRenderedNote`) → IR → resolved images.
+    // 4. Body: Markdown → detached DOM → IR → resolved images.
     // Pull fenced code out of the Markdown BEFORE rendering. MarkdownRenderer runs every
     // registered post-processor, including other plugins' — a code-block processor (e.g.
     // json-editor on ```json) replaces the <pre> with its own widget DOM, and the original
@@ -431,16 +433,22 @@ export default class LetterheadPlugin extends Plugin {
       math: model.labels.phFormula, mathSource: model.labels.phFormulaSource, graphic: model.labels.phGraphic,
       image: model.labels.phImage, imageFailed: model.labels.phImageFailed,
     };
-    // The vector way draws into a hidden window too: it reads the DOM, it needs no layout.
-    const { blocks: bodyBlocks, simplified } = await withRenderedNote(
-      { app: this.app, markdown, sourcePath: model.sourcePath || '', widthPx: BODY_WIDTH_PX, drawWhenHidden: true },
-      async ({ root, findings }): Promise<{ blocks: Block[]; simplified: number }> => {
-        warnFindings(findings);
-        const ex = domToIrSync(root, { codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'), placeholders });
-        const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
-        return { blocks: res.blocks, simplified: ex.unsupportedCount + res.unsupportedAdded };
-      },
-    );
+    // Detached on purpose, as in the kit's own vector way (`note-pdf-export`): in a host in the document Obsidian draws
+    // Mermaid inside callouts and quotes, and the engine can only print `[graphic]` for a drawing, not the source text.
+    const holder = createDiv();
+    const comp = new Component();
+    let bodyBlocks: Block[];
+    let simplified: number;
+    try {
+      // `render` returns only when every embed is done: a remote image on a host that never answers must not hold the export.
+      await withTimeout(MarkdownRenderer.render(this.app, markdown, holder, model.sourcePath || '', comp), RENDER_NOTE_TIMEOUT_MS, realClock);
+      const ex = domToIrSync(holder, { codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'), placeholders });
+      const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
+      bodyBlocks = res.blocks;
+      simplified = ex.unsupportedCount + res.unsupportedAdded;
+    } finally {
+      comp.unload();
+    }
 
     // 5. Body pass — cursor hand-off starting at the head's content top.
     const body = layoutBody(model, settings, bodyBlocks, head.contentTopMm);
