@@ -29,6 +29,14 @@ describe('html-engine', () => {
     expect(regel).toBeGreaterThan(-1);
     expect(css.indexOf('.bk-body .copy-code-button{ display:inline; }')).toBeGreaterThan(regel);
   });
+  it('buildCss boxes callouts with a small icon beside the title, in the colour of the kind and its aliases, and Custom CSS still wins', () => {
+    const css = buildCss({ ...DEFAULT_SETTINGS, customCss: '.bk-body .callout{ border:none; }' }, 'sachlich');
+    expect(css).toMatch(/\.bk-body \.callout-title\{ display:flex;/);
+    expect(css).toMatch(/\.bk-body \.callout-icon svg\{ width:1\.1em; height:1\.1em; \}/);
+    expect(css).toContain('.bk-body .callout[data-callout="warning"]{ --bk-callout:#ec7500; }');
+    expect(css).toContain('.bk-body .callout[data-callout="hint"]{ --bk-callout:#00bfbc; }');
+    expect(css.indexOf('.bk-body .callout{ border:none; }')).toBeGreaterThan(css.indexOf('.bk-body .callout-icon svg'));
+  });
   it('buildCss defines the three print-margin tokens with the built-in defaults', () => {
     const css = buildCss(DEFAULT_SETTINGS, 'sachlich');
     expect(css).toContain('--bk-print-margin-top:10mm');

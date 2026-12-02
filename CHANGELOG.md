@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Letterhead now needs Obsidian 1.15.1 or newer.** Older versions of Obsidian keep the last release that supports them. The settings tab is drawn by Obsidian itself.
 - **Callouts in the vector PDF are drawn as boxes** with their title, no longer as plain quotes (iPhone, iPad, and “Export letter as PDF (vector)”).
+- **Callouts in the browser PDF, the preview and the print dialog are boxes too**, with a small icon beside the title and the colour of their type; before, the icon stood at full size on a line of its own, without a box.
 - Control characters in a note’s title or recipient no longer end up in the name of the exported file.
 - A second export of the same letter is now named `Name 2.pdf` instead of `Name (2).pdf`, the way Obsidian numbers files. Nothing is ever overwritten, as before.
 - The preview and the print dialog now draw Mermaid diagrams and wait for blocks of other plugins (Dataview, Bases), as the browser PDF does.

@@ -34,6 +34,7 @@
 import { Modal, Notice, type App } from 'obsidian';
 import { esc, escLines, normStil, toLines } from '../core/frontmatter';
 import { CSP_PRINT_WEBVIEW } from '../vendor/kit/csp';
+import { CALLOUT_ALIASES, CALLOUT_COLORS, calloutColor } from '../vendor/kit/pdf/callout-kinds';
 import {
   STILE,
   resolveTokens,
@@ -49,6 +50,21 @@ import { t } from '../i18n/strings';
 /* ------------------------------------------------------------------ *
  *  buildCss — main.js.reference:505-628
  * ------------------------------------------------------------------ */
+
+/* Callouts as Obsidian renders them (`.callout > .callout-title > .callout-icon + .callout-title-inner`, `.callout-content`) carry no styles here: Obsidian's own
+   stylesheet does not travel with the document, so the icon drew at the size of its viewBox on a line of its own. A box with a coloured edge, the same colours as the
+   vector PDF (kit `callout-kinds`, also for the aliases). Custom CSS comes later in buildCss and wins. */
+const CALLOUT_CSS = [
+  `.bk-body .callout{ --bk-callout:${calloutColor('note')}; margin:0 0 var(--bk-space); padding:2mm 3mm; border-left:1mm solid var(--bk-callout);`,
+  `    background:color-mix(in srgb, var(--bk-callout) 8%, transparent); break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact; }`,
+  ...[...Object.keys(CALLOUT_COLORS), ...Object.keys(CALLOUT_ALIASES)].map((k) => `.bk-body .callout[data-callout="${k}"]{ --bk-callout:${calloutColor(k)}; }`),
+  `.bk-body .callout-title{ display:flex; align-items:center; gap:1.5mm; font-weight:bold; }`,
+  `.bk-body .callout-icon{ display:flex; flex:none; color:var(--bk-callout); }`,
+  `.bk-body .callout-icon svg{ width:1.1em; height:1.1em; }`,
+  `.bk-body .callout-fold{ display:none; }`,
+  `.bk-body .callout-content{ margin-top:1.5mm; }`,
+  `.bk-body .callout-content > :last-child{ margin-bottom:0; }`,
+].join('\n  ');
 
 export function buildCss(s: LetterheadSettings, stilKey: string | null | undefined): string {
   const stil = STILE[(normStil(stilKey) || 'sachlich') as keyof typeof STILE] || STILE.sachlich;
@@ -175,6 +191,7 @@ export function buildCss(s: LetterheadSettings, stilKey: string | null | undefin
   .bk-body th{ font-weight:bold; }
   /* Obsidian puts a copy button into every code block; on paper (browser PDF, print dialog, preview) it is a grey box with an icon. */
   .bk-body .copy-code-button{ display:none; }
+  ${CALLOUT_CSS}
   .bk-closing{ margin-top:var(--bk-block-gap); }
   .bk-signature{ margin-top:var(--bk-signature-gap); white-space:pre-line; }
   .bk-enclosures{ margin-top:14mm; font-size:9.5pt; line-height:1.45; color:var(--bk-color-muted); }

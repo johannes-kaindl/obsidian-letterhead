@@ -116,6 +116,7 @@ const PUNKTE = [
   'J2 Rückfall: scheitert das Druckmodul, entsteht das Vektor-PDF und der Hinweis',
   'J3 @page-Ränder im Browser-PDF: Standard 10/25/20 mm (Folgeseiten oben ab 25 mm, unten bis 20 mm)',
   'J4 @page-Ränder im Browser-PDF: Tokens --bk-print-margin-* auf 0mm rücken Folgeseiten bis an den Papierrand (Gegenprobe zu J3)',
+  'J5 Callout im Browser-PDF: Titel neben begrenztem Symbol im Kasten (mit Gegenprobe ohne die Regeln)',
   'K1 Name neben dem Logo: Vektor-PDF zeigt den Absendernamen nur mit eingeschalteter Option',
   'K2 Name neben dem Logo: Browser-PDF zeigt den Absendernamen nur mit eingeschalteter Option',
   'L1 Mermaid-Fence in Callout und Zitat: der Quelltext steht lesbar im Vektor-PDF',
@@ -988,6 +989,41 @@ async function pruefeSeitenraender(cdp: Cdp, vaultDir: string): Promise<void> {
   }
 }
 
+/** J5 — Callout im Browser-PDF (und damit in Vorschau und Druckdialog, alle über buildCss): der Titel steht eingerückt NEBEN dem Symbol im Kasten. Gemessen an den Wortpositionen der Datei
+ *  (Poppler): linker Textrand 25 mm = 70,9 pt; der Titel beginnt dahinter um Randstrich, Innenabstand und Symbol, der Inhalt um Randstrich und Innenabstand. Ohne die Regeln (Gegenprobe über
+ *  Custom CSS) steht der Titel am Textrand und das Symbol in voller Größe auf eigener Zeile darüber. */
+async function pruefeCalloutKasten(cdp: Cdp, vaultDir: string, behalten: boolean): Promise<void> {
+  console.log('\nJ · Callout im Browser-PDF');
+  const ID = 'J5 Callout im Browser-PDF: Titel neben begrenztem Symbol im Kasten (mit Gegenprobe ohne die Regeln)';
+  const ziel = join(vaultDir, 'Smoke-Degradation.pdf');
+  const vorher = (await readSettings(cdp)).customCss as string;
+  const lauf = async (css: string, name: string): Promise<{ titel: number; inhalt: number } | null> => {
+    raeumePdfs(vaultDir);
+    await setSettings(cdp, { outputMode: 'nextToNote', outputFolder: '', filenameTemplate: '{notiz}', customCss: css });
+    await exportPdf(cdp, 'Smoke-Degradation.md', 'export-letter');
+    if (!(await warteAufDatei(ziel, 30_000))) return null;
+    if (behalten) bewahre(ziel, name);
+    const r = spawnSync('pdftotext', ['-bbox', ziel, '-'], { encoding: 'utf8' });
+    if (r.status !== 0) return null;
+    const x = (wort: string): number => parseFloat(new RegExp(`xMin="([\\d.]+)"[^>]*>${wort}<`).exec(r.stdout)?.[1] ?? 'NaN');
+    return { titel: x('Callout'), inhalt: x('Das') };
+  };
+  try {
+    const std = await lauf('', 'Smoke-Callout.pdf');
+    const ohne = await lauf('.bk-body .callout{ padding:0; border:0; } .bk-body .callout-title{ display:block; } .bk-body .callout-icon svg{ width:auto; height:auto; }', 'Smoke-Callout-ohne.pdf');
+    if (!std || !ohne || Number.isNaN(std.titel) || Number.isNaN(std.inhalt) || Number.isNaN(ohne.titel)) {
+      unmeasured(ID, `Gegenstand nicht erreicht: ${JSON.stringify({ std, ohne })}`);
+      return;
+    }
+    const RAND = (25 / 25.4) * 72;
+    const gut = (m: { titel: number; inhalt: number }): boolean => m.inhalt > RAND + 5 && m.titel > m.inhalt + 6 && m.titel < RAND + 60;
+    record(ID, gut(std) && !gut(ohne), `Textrand ${RAND.toFixed(1)} pt · mit Regeln Titel ${std.titel} pt, Inhalt ${std.inhalt} pt · ohne Regeln Titel ${ohne.titel} pt, Inhalt ${ohne.inhalt} pt`);
+  } finally {
+    await setSettings(cdp, { customCss: vorher });
+    raeumePdfs(vaultDir);
+  }
+}
+
 /** Hat die Datei Vektor-Textläufe der eigenen Engine (`(...) Tj` in unkomprimierten Streams)? */
 function pdfHatVektorText(bytes: Buffer): boolean {
   return pdfText(bytes).includes('MARKBODY');
@@ -1242,6 +1278,7 @@ async function main(): Promise<void> {
     await pruefeVorschau(cdp);
     await pruefeBrowserPdf(cdp, vaultDir, behalten);
     await pruefeSeitenraender(cdp, vaultDir);
+    await pruefeCalloutKasten(cdp, vaultDir, behalten);
     await pruefeNameNebenLogo(cdp, vaultDir);
     await pruefeMermaid(cdp, vaultDir, behalten);
     await pruefeDekoration(cdp, vaultDir);
