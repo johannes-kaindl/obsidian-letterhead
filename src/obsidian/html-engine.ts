@@ -33,6 +33,7 @@
 
 import { Modal, Notice, type App } from 'obsidian';
 import { esc, escLines, normStil, toLines } from '../core/frontmatter';
+import { CSP_PRINT_WEBVIEW } from '../vendor/kit/csp';
 import {
   STILE,
   resolveTokens,
@@ -220,16 +221,13 @@ export function buildStandaloneDoc(letterHtml: string, css: string): string {
     `</head><body>${letterHtml}</body></html>`;
 }
 
-/* Content-Security-Policy of the document the Kit print module writes into its hidden <webview>:
-   no scripts, no frames, no network except https images. The letter body comes from Obsidian's
-   renderer (other plugins' post-processors included), and the <webview> is not the app's iframe. */
-export const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; font-src data:";
-
-/* The standalone document for the Kit print module (`printHtmlToPdf`): the same letter as the print
-   dialog, plus a CSP. Images must already be data: URLs (see renderMarkdownToHtml in main.ts: kit inlineImages). */
+/* The standalone document for the Kit print module (`printHtmlToPdf`): the same letter as the print dialog, plus the
+   code-kit policy for a print <webview> (no scripts, no frames, no network except https images: the letter body comes from
+   Obsidian's renderer, other plugins' post-processors included, and the <webview> is not the app's iframe).
+   Images must already be data: URLs (see renderMarkdownToHtml in main.ts: kit inlineImages). */
 export function buildChromiumDoc(letterHtml: string, css: string): string {
   return buildStandaloneDoc(letterHtml, css)
-    .replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PRINT_CSP}">`);
+    .replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP_PRINT_WEBVIEW}">`);
 }
 
 /* main.js.reference:665-679 */

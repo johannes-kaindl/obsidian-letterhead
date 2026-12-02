@@ -23,23 +23,21 @@
  *  (check:pure only restricts src/core and src/vendor).
  * ------------------------------------------------------------------ */
 
-import { Plugin, Notice, Component, MarkdownRenderer, Platform, normalizePath, type TFile } from 'obsidian';
+import { Plugin, Notice, Platform, normalizePath, type TFile } from 'obsidian';
 
 import { layoutHead } from '../core/head-layout';
 import { layoutBody } from '../core/body-ir';
 import { domToIrSync, resolveImages } from '../vendor/kit/pdf/dom-to-ir';
 import { extractCodeBlocks, parseCodePlaceholder } from '../vendor/kit/pdf/code-blocks';
-import { waitForMermaid } from '../vendor/kit/mermaid-wait';
-import { countFences } from '../vendor/kit/fences';
 import { imageToJpeg } from '../vendor/kit/pdf/image';
 import { bytesToBase64, mimeForExtension } from '../vendor/kit/data-url';
 import { localDate } from '../vendor/kit/local-stamp';
 import { buildFilename, migrateFilenameTemplate, isoDate, type FilenameValues } from '../core/filename';
 import { dinGeometry, DEFAULT_SETTINGS, LETTER_LABELS, type LetterheadSettings } from '../core/model';
-import {
-  buildFmIndex, getField, ALIASES, parseAbsenderLines, toLines,
-  normStil, normInfozeile, normSprache, asText,
-} from '../core/frontmatter';
+import { ALIASES, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
+import { buildFmIndex, getField } from '../vendor/kit/frontmatter-field';
+import { splitFrontmatter } from '../vendor/kit/frontmatter';
+import { withRenderedNote, type RenderNoteFinding } from '../vendor/kit-obsidian/render-note';
 
 import { PdfWriter, type PdfPage } from '../vendor/kit/pdf/writer';
 import { mmToPt, yTopMmToPt, pageSizePt } from '../vendor/kit/pdf/geometry';
@@ -54,6 +52,14 @@ import { resolveLinkTarget } from '../vendor/kit-obsidian/resolve-link';
 import { LetterheadSettingTab } from './settings';
 import { writePdf, type OutputMode } from './output';
 import { t } from '../i18n/strings';
+
+/* Width of the letter body (210 mm minus the 25 mm and 20 mm margins), in CSS pixels: diagrams are sized as they print. */
+const BODY_WIDTH_PX = 624;
+
+/** What the kit renderer could not do goes to the console; the export goes on with the tree it has. */
+function warnFindings(findings: readonly RenderNoteFinding[]): void {
+  for (const f of findings) if (f.kind !== 'window-hidden') console.warn('Letterhead: note not fully drawn', f);
+}
 
 // DIN letters are always A4 (matches the reference PAGE_W_PT/PAGE_H_PT).
 const { wPt: PAGE_W_PT, hPt: PAGE_H_PT } = pageSizePt('A4');
@@ -221,39 +227,21 @@ export default class LetterheadPlugin extends Plugin {
 
   /* ---- rendering helpers ---- */
 
-  stripFrontmatter(content: string): string {
-    if (content.startsWith('---')) {
-      const m = content.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
-      if (m) return content.slice(m[0].length);
-    }
-    return content;
-  }
-
+  /** The note body as the browser letter draws it: Obsidian's renderer in a host in the document (kit `withRenderedNote`:
+   *  Mermaid, embeds and plugin blocks are waited for). With `inline` the images travel inside the HTML, because the Kit
+   *  print module draws the letter in a hidden <webview> without an app:// origin (https ones too, loaded in the main
+   *  process; a failure leaves the image as it was: a broken image in the PDF, not a failed export). A hidden window cannot
+   *  draw; the browser PDF then throws, so the caller falls back to the vector PDF. */
   async renderMarkdownToHtml(markdown: string, sourcePath: string, inline = false): Promise<string> {
-    const comp = new Component();
-    /* Browser-PDF (inline): the host hangs in the document, off screen, because Obsidian draws Mermaid only into an attached
-       element and sets the svg afterwards (kit waitForMermaid). The vector way keeps a detached element: the fence stays source text there. */
-    const tmp = inline
-      ? activeDocument.body.createDiv({ cls: 'letterhead-render-host markdown-preview-view markdown-rendered' })
-      : createDiv();
-    try {
-      await MarkdownRenderer.render(this.app, markdown, tmp, sourcePath, comp);
-      if (inline) {
-        const expected = countFences(markdown, 'mermaid');
-        const { drawn, timedOut } = await waitForMermaid(tmp, expected);
-        if (timedOut) console.warn(`Letterhead: ${expected - drawn} Mermaid diagram(s) not drawn in time`);
-      }
-      /* The Kit print module draws the letter in a hidden <webview> without an app:// origin, so the images
-         of the body travel inside the document as data: URLs (https ones too, loaded in the main process; a
-         failure leaves the image as it was: a broken image in the PDF, not a failed export). */
-      if (inline) await inlineImages(tmp, { onFail: (src, e) => console.warn('Letterhead: image not inlined', src, e) });
-    } catch (e) {
-      console.error('Letterhead: markdown render failed', e);
-    }
-    const html = tmp.innerHTML;
-    comp.unload();
-    if (inline) tmp.remove();
-    return html;
+    return withRenderedNote(
+      { app: this.app, markdown, sourcePath, widthPx: BODY_WIDTH_PX, drawWhenHidden: !inline },
+      async ({ root, findings }) => {
+        if (findings.some((f) => f.kind === 'window-hidden')) throw new Error('Obsidian window is hidden; the note cannot be drawn');
+        warnFindings(findings);
+        if (inline) await inlineImages(root, { onFail: (src, e) => console.warn('Letterhead: image not inlined', src, e) });
+        return root.innerHTML;
+      },
+    );
   }
 
   formatDate(value: unknown): string {
@@ -286,11 +274,11 @@ export default class LetterheadPlugin extends Plugin {
     const file = this.app.workspace.getActiveFile();
     if (!file || file.extension !== 'md') { new Notice(t('notice_open_note')); return null; }
     const cache = this.app.metadataCache.getFileCache(file);
-    const idx = buildFmIndex((cache && cache.frontmatter) as Record<string, unknown>);
+    // The kit reads a dot in a key as a path; the frontmatter reference promises that `.` is ignored (`Your.ref` = `yourref`).
+    const idx = buildFmIndex(Object.fromEntries(Object.entries(cache?.frontmatter ?? {}).map(([k, v]) => [k.split('.').join(''), v])));
     const s = this.settings;
 
-    const content = await this.app.vault.cachedRead(file);
-    const body = this.stripFrontmatter(content);
+    const { body } = splitFrontmatter(await this.app.vault.cachedRead(file));
     const bodyHtml = await this.renderMarkdownToHtml(body, file.path);
 
     /* sender precedence: specific field > `absender:` list > settings profile */
@@ -426,41 +414,33 @@ export default class LetterheadPlugin extends Plugin {
       }
     }
 
-    // 4. Body: Markdown → detached DOM → IR → resolved images.
-    const holder = createDiv();
-    const comp = new Component();
-    let bodyBlocks: Block[] = [];
-    let simplified = 0;
-    try {
-      // Pull fenced code out of the Markdown BEFORE rendering. MarkdownRenderer runs every
-      // registered post-processor, including other plugins' — a code-block processor (e.g.
-      // json-editor on ```json) replaces the <pre> with its own widget DOM, and the original
-      // code would be unrecoverable from it. The HTML/print path (renderMarkdownToHtml) is
-      // unaffected and must keep the widget: a browser renders it correctly.
-      const { markdown, codes } = extractCodeBlocks(model.bodyMarkdown || '', 'LETTERHEADCODE');
-      await MarkdownRenderer.render(this.app, markdown, holder, model.sourcePath || '', comp);
-      // Die Platzhalter fuer degradierte Formeln/Grafiken folgen der BRIEFsprache
-      // (model.labels), nicht der Oberflaechensprache: sie werden gedruckt und stehen
-      // neben "Anlagen"/"Enclosures". Vor Kit 0.30.0 waren sie in der puren Schicht
-      // deutsch festgeschrieben; das Kit reicht sie jetzt durch, statt i18n zu
-      // importieren — ein Import haette genau die Kopplung hereingeholt, gegen die
-      // `check:pure` laeuft.
-      const placeholders = {
-        math: model.labels.phFormula, mathSource: model.labels.phFormulaSource, graphic: model.labels.phGraphic,
-        image: model.labels.phImage, imageFailed: model.labels.phImageFailed,
-      };
-      const ex = domToIrSync(holder, {
-        codes,
-        resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'),
-        placeholders,
-      });
-      simplified = ex.unsupportedCount;
-      const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
-      bodyBlocks = res.blocks;
-      simplified += res.unsupportedAdded;
-    } finally {
-      comp.unload();
-    }
+    // 4. Body: Markdown → DOM (kit `withRenderedNote`) → IR → resolved images.
+    // Pull fenced code out of the Markdown BEFORE rendering. MarkdownRenderer runs every
+    // registered post-processor, including other plugins' — a code-block processor (e.g.
+    // json-editor on ```json) replaces the <pre> with its own widget DOM, and the original
+    // code would be unrecoverable from it. The HTML/print path (renderMarkdownToHtml) is
+    // unaffected and must keep the widget: a browser renders it correctly.
+    const { markdown, codes } = extractCodeBlocks(model.bodyMarkdown || '', 'LETTERHEADCODE');
+    // Die Platzhalter fuer degradierte Formeln/Grafiken folgen der BRIEFsprache
+    // (model.labels), nicht der Oberflaechensprache: sie werden gedruckt und stehen
+    // neben "Anlagen"/"Enclosures". Vor Kit 0.30.0 waren sie in der puren Schicht
+    // deutsch festgeschrieben; das Kit reicht sie jetzt durch, statt i18n zu
+    // importieren — ein Import haette genau die Kopplung hereingeholt, gegen die
+    // `check:pure` laeuft.
+    const placeholders = {
+      math: model.labels.phFormula, mathSource: model.labels.phFormulaSource, graphic: model.labels.phGraphic,
+      image: model.labels.phImage, imageFailed: model.labels.phImageFailed,
+    };
+    // The vector way draws into a hidden window too: it reads the DOM, it needs no layout.
+    const { blocks: bodyBlocks, simplified } = await withRenderedNote(
+      { app: this.app, markdown, sourcePath: model.sourcePath || '', widthPx: BODY_WIDTH_PX, drawWhenHidden: true },
+      async ({ root, findings }): Promise<{ blocks: Block[]; simplified: number }> => {
+        warnFindings(findings);
+        const ex = domToIrSync(root, { codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'), placeholders });
+        const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
+        return { blocks: res.blocks, simplified: ex.unsupportedCount + res.unsupportedAdded };
+      },
+    );
 
     // 5. Body pass — cursor hand-off starting at the head's content top.
     const body = layoutBody(model, settings, bodyBlocks, head.contentTopMm);

@@ -69,14 +69,10 @@
   border: 0;
 }
 
-/* Render host of the Browser-PDF body: Obsidian draws Mermaid only into an element that hangs in the document. Off screen, at the
-   width of the letter body (210 mm minus 25 mm and 20 mm margins), so the diagrams are sized as they will print. */
-.letterhead-render-host {
-  position: fixed;
-  left: -10000px;
-  top: 0;
-  width: 165mm;
-}
+/* Render host of the letter body: in the document, in view, invisible (Obsidian draws Mermaid and Bases only there).
+   ORIGIN: obsidian-kit#0.116.0, RENDER_NOTE_CSS from src/obsidian/render-note.ts; whoever re-vendors render-note.ts copies
+   this line by hand. */
+.okit-render-note-host { position: fixed; left: 0; top: 0; width: var(--okit-render-width, 800px); opacity: 0; pointer-events: none; z-index: -1; }
 
 /* Invisible host for the desktop PDF export (Kit print module).
    ORIGIN: obsidian-kit#0.82.2, PRINT_TO_PDF_CSS from src/obsidian/print-to-pdf.ts.

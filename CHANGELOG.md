@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Callouts in the vector PDF are drawn as boxes** with their title, no longer as plain quotes (iPhone, iPad, and “Export letter as PDF (vector)”).
 - Control characters in a note’s title or recipient no longer end up in the name of the exported file.
 - A second export of the same letter is now named `Name 2.pdf` instead of `Name (2).pdf`, the way Obsidian numbers files. Nothing is ever overwritten, as before.
+- The preview and the print dialog now draw Mermaid diagrams and wait for blocks of other plugins (Dataview, Bases), as the browser PDF does.
+- If the Obsidian window is hidden or minimised, “Export letter as PDF” writes the vector PDF and says so, because a hidden window cannot draw the letter.
+- Frontmatter keys now also match when an umlaut is stored decomposed (pasted text, macOS file names).
 
 ### Fixed
 - Images whose link in the letter body is percent-encoded (`My%20Picture.png`) or starts with `./` now appear in the vector PDF instead of a placeholder.

@@ -1041,7 +1041,7 @@ function bewahre(quelle: string, name: string): void {
 /** L — Mermaid in Callout und Zitat. Der Vektor-Weg zeichnet kein Mermaid: der Fence bleibt ein Codeblock, im Callout und im Zitat ebenso
  *  (`extractCodeBlocks` zieht nur oberste Ebene heraus, der Rest kommt als `<pre>`). Gemessen wird dort, dass der Quelltext lesbar im
  *  Vektor-PDF steht, mit Leerzeichen, nichts verklebt oder weg (L1, die Rahmentexte stehen dabei mit, sonst wäre «nichts verklebt» ein
- *  leeres PDF). Der Browser-Weg wartet seit obsidian-kit 0.96.0 auf das svg (`waitForMermaid`) und druckt das gezeichnete Diagramm:
+ *  leeres PDF). Der Browser-Weg wartet über den Kit-Baustein `withRenderedNote` auf das svg und druckt das gezeichnete Diagramm:
  *  L2 verlangt die Knotenbeschriftung ohne den Quelltext «graph LR» (Gegenprobe ist L1: derselbe Fence, anderer Weg).
  *  L2 fährt dieselbe Notiz über den Haupt-Befehl: das Chromium-PDF braucht das PNG als data:-URL (Kit `inlineImages`, das
  *  `<webview>` kennt kein app://); gelesen mit Poppler (`pdftotext`, `pdfimages`). */

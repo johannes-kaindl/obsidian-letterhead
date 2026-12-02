@@ -60,7 +60,10 @@
         "i18n",
         "ensure-dir",
         "bytes-equal",
-        "filename-policy"
+        "filename-policy",
+        "csp",
+        "frontmatter-field",
+        "is-record"
       ]
     },
     {
@@ -81,7 +84,8 @@
         "export-output",
         "path-reservation",
         "replace-file-safely",
-        "resolve-link"
+        "resolve-link",
+        "render-note"
       ],
       "rewrite": [
         [

@@ -1,8 +1,11 @@
 /* ------------------------------------------------------------------ *
  *  Frontmatter field resolution (German-first, with aliases)
  *
- *  Ported verbatim from main.js.reference (main.js:96-114, 373-499).
+ *  Ported from main.js.reference (main.js:96-114, 373-499). Key lookup and
+ *  escaping come from code-kit (`frontmatter-field`, `html-escape`).
  * ------------------------------------------------------------------ */
+
+import { escapeHtmlText } from '../vendor/kit/html-escape';
 
 export function normSprache(v: unknown): string | null {
   if (v == null) return null;
@@ -60,23 +63,9 @@ export const ALIASES: Record<string, string[]> = {
   sWeb:        ['absender_web', 'absenderweb', 'website']
 };
 
+/** Setting and frontmatter VALUES are compared without case and separators ("de-DE" = "dede"). Keys are the kit's job
+ *  (code-kit `frontmatter-field`: `buildFmIndex`, `getField`). */
 export function norm(k: unknown): string { return String(k).toLowerCase().replace(/[\s_\-.]+/g, ''); }
-
-export function buildFmIndex(fm: Record<string, unknown>): Record<string, unknown> {
-  const idx: Record<string, unknown> = {};
-  if (fm && typeof fm === 'object') {
-    for (const k of Object.keys(fm)) idx[norm(k)] = fm[k];
-  }
-  return idx;
-}
-
-export function getField(idx: Record<string, unknown>, aliases: string[]): unknown {
-  for (const a of aliases) {
-    const v = idx[norm(a)];
-    if (v !== undefined && v !== null && v !== '') return v;
-  }
-  return undefined;
-}
 
 /** Frontmatter value → letter text. YAML may legally hold a map, and a bare
  *  String(value) would print the literal "[object Object]" into the letter.
@@ -129,9 +118,7 @@ export function parseAbsenderLines(lines: string[]): AbsenderLines {
   return r;
 }
 
-export function esc(s: unknown): string {
-  return asText(s).replace(/[&<>"]/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
-}
+/** Letter value → text node of the browser letter. */
+export function esc(s: unknown): string { return escapeHtmlText(asText(s)); }
 
 export function escLines(lines: string[]): string { return (lines || []).map(esc).join('\n'); }

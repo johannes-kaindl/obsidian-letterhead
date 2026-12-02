@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildFmIndex, getField, toLines, esc, normStil, ALIASES } from '../../src/core/frontmatter';
+import { toLines, esc, normStil, ALIASES } from '../../src/core/frontmatter';
+import { buildFmIndex, getField } from '../../src/vendor/kit/frontmatter-field';
 
 describe('frontmatter', () => {
   it('resolves a field via German-first aliases', () => {
