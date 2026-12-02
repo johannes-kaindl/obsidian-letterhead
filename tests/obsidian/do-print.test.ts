@@ -47,17 +47,17 @@ describe('doPrint — store compliance', () => {
   });
 
   /* The OS print dialog proposes the TOP-LEVEL window title as the filename —
-     Obsidian's, e.g. "Beispielbrief - 10_Pallas - Obsidian 1.13.2". doPrint swaps
+     Obsidian's, e.g. "Beispielbrief - Vault - Obsidian 1.13.2". doPrint swaps
      it so the user is offered the letter's own name instead. The app title must
      never stay stuck: cleanup() restores it, and also runs from the safety net. */
   it('swaps the document title so the print dialog proposes the letter name', () => {
-    document.title = 'Beispielbrief - 10_Pallas - Obsidian 1.13.2';
+    document.title = 'Beispielbrief - Vault - Obsidian 1.13.2';
     doPrint(LETTER, '', '9.6.2026 Mustermann GmbH');
     expect(document.title).toBe('9.6.2026 Mustermann GmbH');
   });
 
   it('restores the app title once printing is done', () => {
-    const original = 'Beispielbrief - 10_Pallas - Obsidian 1.13.2';
+    const original = 'Beispielbrief - Vault - Obsidian 1.13.2';
     document.title = original;
     const cancel = doPrint(LETTER, '', '9.6.2026 Mustermann GmbH');
     cancel();
@@ -68,7 +68,7 @@ describe('doPrint — store compliance', () => {
      captures the FIRST run's filename as the title to restore, and the app title
      never finds its way back to Obsidian's own. */
   it('restores the ORIGINAL title after two prints in a row', () => {
-    const original = 'Beispielbrief - 10_Pallas - Obsidian 1.13.2';
+    const original = 'Beispielbrief - Vault - Obsidian 1.13.2';
     document.title = original;
     doPrint(LETTER, '', 'Erster Brief');
     const cancel = doPrint(LETTER, '', 'Zweiter Brief');
@@ -78,7 +78,7 @@ describe('doPrint — store compliance', () => {
   });
 
   it('leaves the title alone when no filename is given', () => {
-    const original = 'Beispielbrief - 10_Pallas - Obsidian 1.13.2';
+    const original = 'Beispielbrief - Vault - Obsidian 1.13.2';
     document.title = original;
     doPrint(LETTER, '');
     expect(document.title).toBe(original);

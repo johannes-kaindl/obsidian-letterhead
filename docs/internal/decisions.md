@@ -34,6 +34,10 @@ Bis 2026-11-14 hatte Letterhead einen eigenen `inlineImages` in `main.ts`, der h
 
 Entscheidung 2026-11-18 nach dem Grundsatz „Angleichen ist der Default“ (Paperize zeichnet am Desktop, K2): Der Brieftext wird über den Kit-Baustein `withRenderedNote` gezeichnet (seit 2026-12-02, obsidian-kit 0.116.0, `obsidian/render-note`): Host unsichtbar am Dokument (Obsidian zeichnet Mermaid nur in ein angehängtes Element), Warten auf das svg (`countFences` zählt auch Fences in Callout und Zitat), Ruhe-Regel für Plugin-Blöcke. Das gilt für Browser-PDF, Druckdialog und Vorschau. Läuft die Frist (10 s) ab, bleibt das Diagramm aus und die Konsole nennt die Zahl; der Export bricht nicht ab. Ein verstecktes oder minimiertes Fenster zeichnet das Browser-PDF nicht (Kit-Befund `window-hidden`): der Haupt-Befehl fällt dann mit Hinweis auf das Vektor-PDF zurück. Der Vektor-Weg zeichnet keine Diagramme: er zieht Codeblöcke vor dem Rendern heraus, dort bleibt der Fence ein Codeblock mit dem Quelltext, auf oberster Ebene wie in Callout und Zitat (gemessen 2026-11-14, Prüfpunkt L1). Der Grund für den Unterschied ist die Engine, nicht die Absicht: die Vektor-Engine hat keinen Weg, ein svg von Obsidian zu lesen, und eine Markierung `[Grafik]` ersetzte lesbaren Quelltext durch weniger. Beleg: Smoke L1 (Vektor, Quelltext) und L2 (Browser, gezeichnet, kein «graph LR»).
 
+## Keine PDF-Lesezeichen im Brief
+
+Entscheidung 2026-12-02: obsidian-kit 0.116.0 kann eine Gliederung nach Überschriften schreiben (`pure/pdf/outline`, `outlineFromHeadings`), Letterhead schaltet sie nicht ein. Grund: Letterhead setzt die Seiten selbst (`PdfWriter`, DIN-Kopf aus `layoutHead`, Rumpf aus `layoutBody`) statt über `renderPdf`, und ein Brief von ein bis zwei Seiten hat nichts, wozwischen eine Lesezeichen-Leiste navigieren könnte. Trägt nicht mehr, sobald jemand lange Schriftsätze mit Zwischenüberschriften exportiert.
+
 ## Das PDF ist der Prüfgegenstand
 
 Letterheads teuerste Defekte lagen in der Naht zwischen Obsidian und der puren Engine (das Export-DOM ist nicht das Preview-DOM); der GUI-Smoke misst deshalb die Datei, die im Vault landet (`docs/SMOKE.md`).
