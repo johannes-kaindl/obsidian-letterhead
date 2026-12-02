@@ -5,8 +5,8 @@ Modul-Layout und Export-Wege. Das Warum steht in `docs/internal/decisions.md`, d
 ## Schichten
 
 - `src/core/*` ist pure (kein Obsidian-Import, mit `vitest` isoliert testbar, PROF-OBS-04): Modell und Einstellungen (`model.ts`: `DEFAULT_SETTINGS`, `LETTER_LABELS`, `dinGeometry`), Frontmatter, Kopf-Layout (`head-layout.ts`), Body-IR (`body-ir.ts`), Dateiname (`filename.ts`).
-- `src/obsidian/*` ist die Schicht mit Obsidian-API: `main.ts` (Befehle, Export-Ablauf), `html-engine.ts` (Brief-HTML, CSS, Druck, Vorschau-Modal), `output.ts` (`writePdf`), `settings.ts`, `help-row.ts`.
-- `src/vendor/kit/` ist die vendorte pure Schicht (PDF-Engine, `image-source`, `vault-path`, `filename-template`, `data-url`, `local-stamp`), `src/vendor/kit-obsidian/` die Obsidian-gekoppelte (`inline-images`, `confirm`, `folder-suggest`, `help-setting`, `settings_walker`, `share-export`). `npm run check:pure` erzwingt: kein `obsidian`-Import in `src/core` oder `src/vendor`, außer in `src/vendor/kit-obsidian` (einziger Eintrag in `EXCLUDED` von `scripts/check-pure.mjs`).
+- `src/obsidian/*` ist die Schicht mit Obsidian-API: `main.ts` (Befehle, Export-Ablauf), `html-engine.ts` (Brief-HTML, CSS, Druck, Vorschau-Modal), `output.ts` (`writePdf`), `settings.ts`.
+- `src/vendor/kit/` ist die vendorte pure Schicht (PDF-Engine, `image-source`, `vault-path`, `filename-template`, `data-url`, `local-stamp`, `i18n`), `src/vendor/kit-obsidian/` die Obsidian-gekoppelte (`inline-images`, `confirm`, `folder-suggest`, `help-setting`, `plugin-language`, `setting-body-host`, `settings_walker`, `share-export`). `npm run check:pure` erzwingt: kein `obsidian`-Import in `src/core` oder `src/vendor`, außer in `src/vendor/kit-obsidian` (einziger Eintrag in `EXCLUDED` von `scripts/check-pure.mjs`).
 - Styling läuft ausschließlich über CSS Custom Properties (Design-Tokens): Geometrie ist DIN-kritisch (Fensterkuvert), Typo/Farbe/Spacing frei. Token-Referenz: `docs/reference/theming.md`.
 
 ## Drei Befehle, zwei PDF-Wege

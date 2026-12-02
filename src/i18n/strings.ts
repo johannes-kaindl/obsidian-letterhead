@@ -1,12 +1,7 @@
-// Ported verbatim from .superpowers/sdd/main.js.reference:172-371
-// (UI_STRINGS, detectUiLang, UI_LANG, t). Do not reword, drop, or reorder
-// entries when touching this file — see Task D1 in .superpowers/sdd/.
-//
-// NOTE on the 'obsidian' import: this file is NOT under `check:pure` (which
-// only restricts src/core and src/vendor), so importing the official
-// getLanguage() API here is allowed and is required to keep language detection
-// identical to the legacy main.js (Obsidian locale as the primary source).
-import { getLanguage } from 'obsidian';
+// UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
+// the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
+// before the first command is registered). Wording is ported from main.js.reference:172-371.
+import { defineStrings } from '../vendor/kit/i18n';
 
 /** English UI strings — canonical source; every key must exist here. */
 const en = {
@@ -27,10 +22,6 @@ const en = {
   modal_export: 'Export PDF',
   modal_close: 'Close',
   notice_share_failed: 'Letterhead: Could not hand the file to the system.',
-  help_name: 'Help',
-  help_desc: 'Getting started, how-tos and troubleshooting',
-  help_open_docs: 'Open documentation',
-  help_report_issue: 'Report an issue',
   set_layout: 'Layout',
   set_layout_desc: 'Base layout of the letter. Browser PDF, print dialog and preview only: the vector PDF (mobile, "Export letter as PDF (vector, fixed DIN layout)") always uses the DIN 5008 layout.',
   opt_layout_din: 'DIN 5008 (German standard)',
@@ -145,10 +136,6 @@ const de: Record<keyof typeof en, string> = {
   modal_export: 'PDF-Export',
   modal_close: 'Schließen',
   notice_share_failed: 'Letterhead: Datei konnte nicht ans System übergeben werden.',
-  help_name: 'Hilfe',
-  help_desc: 'Erste Schritte, Anleitungen und Fehlersuche',
-  help_open_docs: 'Dokumentation öffnen',
-  help_report_issue: 'Problem melden',
   set_layout: 'Layout',
   set_layout_desc: 'Grundlayout des Briefs. Nur Browser-PDF, Druckdialog und Vorschau: das Vektor-PDF (mobil, „Brief als PDF exportieren (Vektor, feste DIN-Gestaltung)“) nutzt immer das DIN-5008-Layout.',
   opt_layout_din: 'DIN 5008 (deutscher Standard)',
@@ -247,48 +234,9 @@ const de: Record<keyof typeof en, string> = {
 /** All UI string tables, keyed by language. */
 export const UI_STRINGS = { en, de };
 
-/** Supported UI languages. */
-export type UiLang = keyof typeof UI_STRINGS;
-
 /** Every valid UI string key (as defined by the English table). */
 export type UiStringKey = keyof typeof en;
 
-/* App language detection, most reliable source first:
-   1. obsidian.getLanguage() — official API (Obsidian >= 1.8)
-   2. moment.locale() — Obsidian keeps it on the app language
-   English is the default and the fallback for every missing key.
+defineStrings(UI_STRINGS);
 
-   Ported from main.js.reference:351-363. The primary source is the official
-   getLanguage() API, imported statically above (allowed: this file is not
-   under check:pure). The try/catch keeps Node/tests working when the API is
-   absent or throws, falling through to window.moment, then English. */
-export function detectUiLang(): UiLang {
-  try {
-    if (typeof getLanguage === 'function') {
-      const l = getLanguage();
-      if (l) return String(l).toLowerCase().startsWith('de') ? 'de' : 'en';
-    }
-  } catch {
-    /* fall through */
-  }
-  try {
-    if (typeof window !== 'undefined') {
-      const w = window as unknown as { moment?: { locale?: () => string } };
-      const m = w.moment && w.moment.locale && w.moment.locale();
-      if (m && String(m).toLowerCase().startsWith('de')) return 'de';
-    }
-  } catch {
-    /* no window (tests) — default to English */
-  }
-  return 'en';
-}
-
-const UI_LANG: UiLang = detectUiLang();
-
-/** Translates `key` in the detected UI language; falls back to English, then
- *  to the key itself for unknown keys (verbatim behavior of main.js:367-371). */
-export function t(key: string): string {
-  const table = UI_STRINGS[UI_LANG] as Record<string, string> | undefined;
-  const enTable = UI_STRINGS.en as Record<string, string>;
-  return (table && table[key]) || enTable[key] || key;
-}
+export { t, getLang } from '../vendor/kit/i18n';

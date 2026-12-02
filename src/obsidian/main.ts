@@ -49,6 +49,7 @@ import { buildLetterHtml, buildCss, buildChromiumDoc, doPrint, LetterheadPreview
 import { renderPdfBytes } from './pdf-route';
 import { isDesktopPrintAvailable, printHtmlToPdf } from '../vendor/kit-obsidian/print-to-pdf';
 import { inlineImages } from '../vendor/kit-obsidian/inline-images';
+import { initPluginLanguage } from '../vendor/kit-obsidian/plugin-language';
 import { LetterheadSettingTab } from './settings';
 import { writePdf, resolveOutputPath, type OutputMode } from './output';
 import { t } from '../i18n/strings';
@@ -103,6 +104,7 @@ export default class LetterheadPlugin extends Plugin {
   desktopPrint: typeof printHtmlToPdf = printHtmlToPdf;
 
   async onload(): Promise<void> {
+    initPluginLanguage();
     await this.loadSettings();
     this.addSettingTab(new LetterheadSettingTab(this.app, this));
 
@@ -463,7 +465,7 @@ export default class LetterheadPlugin extends Plugin {
     const body = layoutBody(model, settings, bodyBlocks, head.contentTopMm);
 
     // Degradation surfaces as a Notice (replaces the old HTML/print fallback).
-    if (simplified > 0) new Notice(t('notice_simplified').replace('{n}', String(simplified)));
+    if (simplified > 0) new Notice(t('notice_simplified', { n: simplified }));
 
     // 6. Merge head + body ops into one writer.
     const pageCount = Math.max(1, body.pageCount);

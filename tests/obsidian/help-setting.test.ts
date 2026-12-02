@@ -1,14 +1,16 @@
-// Hilfe-Zeile (UI-STANDARD §8): erstes Element der Settings-Definitionen, beide URLs dieses Repos.
-import { describe, expect, it, vi } from 'vitest';
+// Hilfe-Zeile (UI-STANDARD §8, Kit helpSettingDefinitionFor): erstes Element der Settings-Definitionen, beide URLs dieses Repos, Sprache der App.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const app = vi.hoisted(() => ({ lang: 'en' }));
 
 vi.mock('obsidian', () => ({
   PluginSettingTab: class { constructor(public app: unknown, public plugin: unknown) {} },
-  Setting: class {}, Plugin: class {}, App: class {}, AbstractInputSuggest: class {}, Notice: class {}, Modal: class {}, Component: class {}, MarkdownRenderer: {}, Platform: {}, normalizePath: (x: string) => x, getLanguage: () => 'en',
+  Setting: class {}, Plugin: class {}, App: class {}, AbstractInputSuggest: class {}, Notice: class {}, Modal: class {}, Component: class {}, MarkdownRenderer: {}, Platform: {}, normalizePath: (x: string) => x, getLanguage: () => app.lang,
 }));
 
 import { LetterheadSettingTab } from '../../src/obsidian/settings';
+import { initPluginLanguage } from '../../src/vendor/kit-obsidian/plugin-language';
 import { DEFAULT_SETTINGS } from '../../src/core/model';
-import { UI_STRINGS } from '../../src/i18n/strings';
 
 function fakeSetting() {
   const calls = { buttons: [] as { text: string; click: () => void }[], extra: [] as { icon: string; tip: string; click: () => void }[] };
@@ -34,7 +36,9 @@ function fakeSetting() {
 const tab = () => new LetterheadSettingTab({} as never, { settings: { ...DEFAULT_SETTINGS }, saveSettings: async () => {}, insertFrontmatterTemplate: () => {} } as never);
 
 describe('Hilfe-Zeile in den Settings', () => {
-  it('ist das ERSTE Element von getSettingDefinitions() — der Walker-Fallback zeichnet dieselbe Liste', () => {
+  afterEach(() => { app.lang = 'en'; initPluginLanguage(); });
+
+  it('ist das ERSTE Element von getSettingDefinitions() — genau eine Zeile', () => {
     const defs = tab().getSettingDefinitions() as unknown as { name?: string; type?: string; render?: unknown }[];
     expect(defs[0]!.type).toBeUndefined();
     expect(defs[0]!.name).toBe('Help');
@@ -58,8 +62,11 @@ describe('Hilfe-Zeile in den Settings', () => {
     vi.unstubAllGlobals();
   });
 
-  it('hat deutsche Texte', () => {
-    expect(UI_STRINGS.de.help_name).toBe('Hilfe');
-    expect(UI_STRINGS.de.help_open_docs).toBe('Dokumentation öffnen');
+  it('folgt der Sprache der App (Kit-Texte DE)', () => {
+    app.lang = 'de';
+    initPluginLanguage();
+    const first = tab().getSettingDefinitions()[0] as unknown as { name?: string; desc?: string };
+    expect(first.name).toBe('Hilfe');
+    expect(first.desc).toBe('Erste Schritte, Anleitungen und Fehlersuche');
   });
 });

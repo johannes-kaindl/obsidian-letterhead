@@ -13,7 +13,7 @@
  * ------------------------------------------------------------------ */
 
 import { Notice, type App } from 'obsidian';
-import { t, detectUiLang } from '../i18n/strings';
+import { t, getLang } from '../i18n/strings';
 import { joinVaultPath, vaultDirname } from '../vendor/kit/vault-path';
 import {
   shareExport, shareFile, SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN, type ShareExportStrings,
@@ -26,7 +26,7 @@ const PDF_MIME = 'application/pdf';
 
 /** Kit strings per UI language, with letterhead's own failure notice. */
 function shareStrings(): ShareExportStrings {
-  const kit = detectUiLang() === 'de' ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
+  const kit = getLang() === 'de' ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
   return { ...kit, failed: t('notice_share_failed') };
 }
 

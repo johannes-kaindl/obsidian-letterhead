@@ -42,7 +42,7 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 
 ## Requirements
 
-- **Obsidian 1.8.7 or newer** (desktop and mobile — the plugin is not desktop-only).
+- **Obsidian 1.15.1 or newer** (desktop and mobile — the plugin is not desktop-only).
 - **Desktop:** macOS, Windows or Linux. Export writes a PDF file with Obsidian's built-in browser engine; the operating system's print dialog is a separate command for paper.
 - **iPhone/iPad:** iOS/iPadOS. Export produces a vector PDF inside the plugin and hands it to the system share sheet.
 - **Nothing else.** No runtime dependencies, no Node or Electron APIs, no telemetry; without web images in the letter the plugin works fully offline.

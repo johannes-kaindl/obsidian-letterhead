@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.96.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/layout.ts
 import { mmToPt, pageSizePt, hexToRgb01 } from './geometry';
+import { calloutColor } from './callout-kinds';
 import { textWidthPt } from './metrics';
 import { wrapRuns, WrapRun } from './wrap';
 import { Block, Inline, inlineText } from './ir';
 import { LayoutOptions, fontSet } from './options';
+import type { HeadingMark } from './outline';
 
 export type DrawOp =
   | { page: number; kind: 'text'; x: number; y: number; str: string; fontKey: string; sizePt: number; rgb: [number, number, number] }
@@ -12,7 +14,8 @@ export type DrawOp =
   | { page: number; kind: 'rect'; x: number; y: number; w: number; h: number; rgb: [number, number, number] }
   | { page: number; kind: 'image'; data: Uint8Array; wPx: number; hPx: number; x: number; y: number; w: number; h: number };
 
-export interface LayoutResult { pageCount: number; ops: DrawOp[]; endPage: number; endY: number }
+// `headings`: je Überschrift (auch in Zitat, Callout, Liste) Ebene, Text, Seite und Oberkante der ersten Zeile — die Zielseiten einer Lesezeichen-Gliederung (`outlineFromHeadings`, seit Welle 40).
+export interface LayoutResult { pageCount: number; ops: DrawOp[]; endPage: number; endY: number; headings: HeadingMark[] }
 
 const ASCENT = 0.78;
 
@@ -28,7 +31,11 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const m = options.page.marginMm;
   const leftPt = mmToPt(m.left);
   const rightEdge = PAGE_W - mmToPt(m.right);
-  const contentWidthPt = rightEdge - leftPt;
+  // Einzug des umgebenden Kastens (Callout): Blöcke darin setzen Breite und Ränder aus diesen drei Aufrufen, nicht aus den Seitenrändern. Ohne Kasten sind beide 0 und die Werte bit-gleich zu `leftPt`, `rightEdge` und ihrer Differenz.
+  let boxL = 0, boxR = 0;
+  const curLeft = () => leftPt + boxL;
+  const curRight = () => rightEdge - boxR;
+  const curWidth = () => curRight() - curLeft();
   const topYFirst = PAGE_H - mmToPt(m.top);
   const bottomY = mmToPt(m.bottom);
   const followTop = options.page.followTopMm != null ? PAGE_H - mmToPt(options.page.followTopMm) : topYFirst;
@@ -45,6 +52,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const TBORDER = hexToRgb01(options.colors.tableBorder);
 
   const ops: DrawOp[] = [];
+  const headings: HeadingMark[] = [];
   let page = 0;
   let y = options.page.startY != null ? options.page.startY : topYFirst - ASCENT * baseSize; // baseline of the first line
 
@@ -89,16 +97,17 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   // Emit a wrapped run-block at the current cursor, then a gap.
   const emitInlines = (inlines: Inline[], sz: number, fontOverride: ((r: Inline) => string) | null, rgb: [number, number, number], gapAfter: number, indentPt: number) => {
     const runs: WrapRun[] = (inlines.length ? inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: fontOverride ? fontOverride(r) : runFont(r) }));
-    const lines = wrapRuns(runs, contentWidthPt - indentPt, sz);
+    const lines = wrapRuns(runs, curWidth() - indentPt, sz);
     for (const ln of lines) {
       const yy = advance(sz * lineH);
-      for (const seg of ln.segments) T(leftPt + indentPt + seg.xPt, yy, seg.text, seg.fontKey, sz, rgb);
+      for (const seg of ln.segments) T(curLeft() + indentPt + seg.xPt, yy, seg.text, seg.fontKey, sz, rgb);
     }
     y -= gapAfter;
   };
 
   const paraGap = baseSize * 0.7;
   const headingGapAfter = baseSize * 0.28; // one source for the heading's render and its orphan lookahead
+  const QUOTE_INDENT = mmToPt(4); // one source for the quote's render and its orphan lookahead
 
   // Ordered/unordered list with nested children (indent grows per level).
   const renderListItems = (items: { inlines: Inline[]; children?: Block[] }[], ordered: boolean, level: number) => {
@@ -122,7 +131,62 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const renderBlockIndented = (b: Block, indentPt: number, rgb: [number, number, number]) => {
     if (b.type === 'paragraph') emitInlines(b.inlines, baseSize, null, rgb, baseSize * 0.5, indentPt);
     else if (b.type === 'image') placeImage(b, indentPt);
+    else if (b.type === 'callout') renderCallout(b, indentPt);
     else renderBlock(b); // headings/etc. inside items fall back to normal rendering
+  };
+
+
+  // Callout (Welle 40): Kasten mit getönter Fläche, Randbalken und Typfarbe, Titelzeile mit Farbmarke, Körper als eingerückte Blockfolge. Der Kasten teilt sich über Seiten:
+  // Fläche und Balken werden je Seite aus den Ausdehnungen der gezeichneten Operationen nachträglich VOR den Inhalt gesetzt (PDF malt in Stream-Reihenfolge), verschachtelte Kästen tragen
+  // ihren eigenen Einzug. Das Symbol von Obsidian (ein Lucide-SVG) lässt sich mit den Core-14-Schriften nicht zeichnen; die Marke ist ein Quadrat in der Typfarbe.
+  const CALLOUT_BAR = 2.2;
+  const calloutPadX = mmToPt(2.5);
+  const calloutPadY = mmToPt(1.6);
+  // What a callout needs to start on a page: top padding, the title line and, if there is a body, its first line — one source for the page break in `renderCallout` and the heading's orphan lookahead.
+  const calloutLead = (b: Extract<Block, { type: 'callout' }>): number => calloutPadY + baseSize * lineH * (b.blocks.length ? 2 : 1);
+  const calloutTint = (rgb: [number, number, number]): [number, number, number] => [1 - (1 - rgb[0]) * 0.1, 1 - (1 - rgb[1]) * 0.1, 1 - (1 - rgb[2]) * 0.1];
+  const opExtent = (o: DrawOp): { top: number; bot: number } => {
+    if (o.kind === 'text') return { top: o.y + ASCENT * o.sizePt, bot: o.y - 0.22 * o.sizePt };
+    if (o.kind === 'line') return { top: Math.max(o.y1, o.y2), bot: Math.min(o.y1, o.y2) };
+    return { top: o.y + o.h, bot: o.y };
+  };
+  const renderCallout = (b: Extract<Block, { type: 'callout' }>, extraIndent = 0) => {
+    const rgb = hexToRgb01(calloutColor(b.kind, options.callout?.colors));
+    const titleRuns: Inline[] = b.title.length ? b.title : [{ text: b.kind }];
+    const chip = baseSize * 0.5;
+    const chipGap = mmToPt(2);
+    // Titel und erste Körperzeile bleiben zusammen: passt beides hier nicht, aber auf eine frische Seite, beginnt der Kasten dort.
+    breakBeforeIfNeeded(calloutLead(b));
+    const savedL = boxL, savedR = boxR;
+    boxL += extraIndent;
+    const x0 = curLeft(), x1 = curRight();
+    const before = ops.length;
+    boxL += CALLOUT_BAR + calloutPadX; boxR += calloutPadX;
+    y -= calloutPadY;
+    emitInlines(titleRuns, baseSize, () => F.bold, rgb, baseSize * 0.25, chip + chipGap);
+    const firstText = ops.slice(before).find((o): o is Extract<DrawOp, { kind: 'text' }> => o.kind === 'text');
+    if (firstText) ops.push({ page: firstText.page, kind: 'rect', x: x0 + CALLOUT_BAR + calloutPadX, y: firstText.y + (0.72 * baseSize - chip) / 2, w: chip, h: chip, rgb });
+    for (let i = 0; i < b.blocks.length; i++) { const inner = b.blocks[i]; if (inner) renderBlock(inner, b.blocks[i + 1]); }
+    boxL = savedL; boxR = savedR;
+    const byPage = new Map<number, { top: number; bot: number }>();
+    for (let i = before; i < ops.length; i++) {
+      const o = ops[i];
+      if (!o) continue;
+      const e = opExtent(o);
+      const cur = byPage.get(o.page) || { top: -Infinity, bot: Infinity };
+      cur.top = Math.max(cur.top, e.top); cur.bot = Math.min(cur.bot, e.bot);
+      byPage.set(o.page, cur);
+    }
+    const under: DrawOp[] = [];
+    for (const [p, r] of byPage) {
+      const top = r.top + calloutPadY, bot = r.bot - calloutPadY;
+      under.push({ page: p, kind: 'rect', x: x0, y: bot, w: x1 - x0, h: top - bot, rgb: calloutTint(rgb) });
+      under.push({ page: p, kind: 'rect', x: x0, y: bot, w: CALLOUT_BAR, h: top - bot, rgb });
+    }
+    ops.splice(before, 0, ...under);
+    // Der nächste Block beginnt unter der Fläche der letzten Seite, nie darin.
+    const last = byPage.get(page);
+    if (last) y = Math.min(y, last.bot - calloutPadY - baseSize * 0.5 - ASCENT * baseSize);
   };
 
   // Draw a muted vertical bar spanning the blockquote's text ops added since `fromOp`.
@@ -153,7 +217,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const measureCode = (text: string): number => {
     const sz = baseSize - 1;
     const padPt = mmToPt(2);
-    const innerWidth = contentWidthPt - 2 * padPt;
+    const innerWidth = curWidth() - 2 * padPt;
     const rawLines = text.replace(/\n$/, '').split('\n');
     let lineCount = 0;
     for (const ln of rawLines) lineCount += wrapMono(ln, sz, innerWidth).length;
@@ -174,7 +238,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     measure(header);
     for (const r of rows) measure(r);
     const sum = natural.reduce((a, b) => a + b, 0) || 1;
-    return natural.map((w) => (w / sum) * contentWidthPt);
+    return natural.map((w) => (w / sum) * curWidth());
   };
 
   // Placed size of an image — single source for the renderer and the orphan lookahead, so the
@@ -184,7 +248,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   // `indentPt` is the left indent of the enclosing list item / blockquote: the image sits that far
   // right, so the available width shrinks by the same amount (it must not run over the right margin).
   const imageSizePt = (b: Extract<Block, { type: 'image' }>, indentPt = 0): { wPt: number; hPt: number } => {
-    const maxW = (contentWidthPt - indentPt) * (options.image.maxWidthPct / 100);
+    const maxW = (curWidth() - indentPt) * (options.image.maxWidthPct / 100);
     const ratio = b.hPx / Math.max(1, b.wPx);
     let wPt = Math.min(maxW, mmToPt(b.wPx * 0.264583)); // px→mm at 96dpi as a natural cap
     if (wPt < mmToPt(10)) wPt = maxW; // tiny natural size → fill available width
@@ -201,7 +265,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     // Reserve the image height (page-break if needed) and place from the top of the slot.
     const yTop = advance(hPt + baseSize * 0.6);
     const imgBottom = yTop + ASCENT * baseSize - hPt;
-    ops.push({ page, kind: 'image', data: b.data, wPx: b.wPx, hPx: b.hPx, x: leftPt + indentPt, y: imgBottom, w: wPt, h: hPt });
+    ops.push({ page, kind: 'image', data: b.data, wPx: b.wPx, hPx: b.hPx, x: curLeft() + indentPt, y: imgBottom, w: wPt, h: hPt });
   };
 
   // Geometry of a table — single source of truth shared by the renderer (rowHeight/drawRow), the keep-together pre-check and the heading orphan lookahead.
@@ -242,15 +306,20 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const headingLead = (b: Extract<Block, { type: 'heading' }>, idx: number | undefined, depth: number): number => {
     const sz = baseSize * (HEADING_MUL[b.level] || 1) * hScale;
     const runs: WrapRun[] = (b.inlines.length ? b.inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: F.bold }));
-    let h = sz * HEADING_SPACE_ABOVE_MUL + wrapRuns(runs, contentWidthPt, sz).length * sz * lineH + headingGapAfter;
+    let h = sz * HEADING_SPACE_ABOVE_MUL + wrapRuns(runs, curWidth(), sz).length * sz * lineH + headingGapAfter;
     const follower = idx === undefined ? undefined : doc[idx + 1];
     if (PAG.headingKeepWithLines > 0 && follower) h += measureFirstLines(follower, PAG.headingKeepWithLines, idx === undefined ? undefined : idx + 1, depth + 1);
     return h;
   };
 
-  const measureFirstLines = (b: Block, n: number, idx?: number, depth = 0): number => {
+  // `indentPt`: the left indent the follower is set at (0 at top level, `QUOTE_INDENT` inside a blockquote); only an image's size depends on it.
+  const measureFirstLines = (b: Block, n: number, idx?: number, depth = 0, indentPt = 0): number => {
     if (n <= 0) return 0;
-    if (b.type === 'image') return imageSizePt(b).hPt + baseSize * 0.6;
+    if (b.type === 'image') return imageSizePt(b, indentPt).hPt + baseSize * 0.6;
+    if (b.type === 'callout') return calloutLead(b); // a callout starts only where its title and first line fit (renderCallout): the heading needs the same room, or it stays alone above it
+    // A quote starts with its first inner block, set at the quote's indent: a leading image, table or code block is just as atomic there as at top level (measured 2026-11-19: the
+    // heading stayed alone before a quote that opened with an image or code block). Paragraphs and lists in a quote keep the line proxy: their first line is a real line.
+    if (b.type === 'blockquote' && b.blocks[0] && depth < HEADING_CHAIN_DEPTH + 1) return measureFirstLines(b.blocks[0], n, undefined, depth + 1, QUOTE_INDENT);
     // A following heading brings its own space above, its gap after it and its own follower (a chain of at most HEADING_CHAIN_DEPTH headings; deeper, the line proxy below).
     if (b.type === 'heading' && depth < HEADING_CHAIN_DEPTH) return headingLead(b, idx, depth);
     // A table or code block that fits a fresh page is atomic under keep-together: it moves whole, so the heading needs its whole height (the table case adds the
@@ -266,7 +335,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     if (b.type === 'paragraph' || b.type === 'heading') {
       const sz = b.type === 'heading' ? baseSize * (HEADING_MUL[b.level] || 1) * hScale : baseSize;
       const runs: WrapRun[] = (b.inlines.length ? b.inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: runFont(r) }));
-      const lines = wrapRuns(runs, contentWidthPt, sz);
+      const lines = wrapRuns(runs, curWidth(), sz);
       return Math.min(n, lines.length) * sz * lineH;
     }
     return n * baseSize * lineH;
@@ -280,7 +349,11 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
         // Lookahead = exactly what the heading consumes before its follower starts (`headingLead`), plus what the follower needs to stay with it.
         if (PAG.headingKeepWithLines > 0 && next) breakBeforeIfNeeded(headingLead(b, idx, 0));
         y -= spaceAbove;
+        const fromOp = ops.length;
         emitInlines(b.inlines, sz, () => F.bold, TEXT, headingGapAfter, 0);
+        // Ziel der Gliederung: die erste gezeichnete Zeile der Überschrift (sie kann auf der Folgeseite stehen, wenn der Umbruch davor fiel).
+        const first = ops.slice(fromOp).find((o): o is Extract<DrawOp, { kind: 'text' }> => o.kind === 'text');
+        headings.push({ level: b.level, text: inlineText(b.inlines), page: first ? first.page : page, y: Math.min(PAGE_H, first ? first.y + (ASCENT + 0.3) * first.sizePt : y) }); // 0.3 Schriftgrößen Luft über der Zeile, damit der Leser sie nicht an der Fensterkante zeigt
         break;
       }
       case 'paragraph':
@@ -290,8 +363,8 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
         renderListItems(b.items, b.ordered, 0);
         break;
       case 'blockquote': {
-        const barX = leftPt + mmToPt(1.5);
-        const savedIndent = mmToPt(4);
+        const barX = curLeft() + mmToPt(1.5);
+        const savedIndent = QUOTE_INDENT;
         // Render inner blocks indented; draw the quote bar afterwards for the spanned range.
         const before = ops.length;
         for (const inner of b.blocks) renderBlockIndented(inner, savedIndent, MUTED);
@@ -300,17 +373,20 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
         y -= baseSize * 0.3;
         break;
       }
+      case 'callout':
+        renderCallout(b);
+        break;
       case 'hr': {
         const yy = advance(baseSize * lineH);
         const midY = yy + ASCENT * baseSize * 0.4;
-        ops.push({ page, kind: 'line', x1: leftPt, y1: midY, x2: rightEdge, y2: midY, wPt: 0.5, rgb: RULE });
+        ops.push({ page, kind: 'line', x1: curLeft(), y1: midY, x2: curRight(), y2: midY, wPt: 0.5, rgb: RULE });
         break;
       }
       case 'code': {
         if (PAG.keepCodeTogether) breakBeforeIfNeeded(measureCode(b.text));
         const sz = baseSize - 1;
         const padPt = mmToPt(2);
-        const innerWidth = contentWidthPt - 2 * padPt;
+        const innerWidth = curWidth() - 2 * padPt;
         const rawLines = b.text.replace(/\n$/, '').split('\n');
         const wrapped: string[] = [];
         for (const ln of rawLines) wrapped.push(...wrapMono(ln, sz, innerWidth));
@@ -319,8 +395,8 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
           const lineHeightPt = sz * 1.35;
           // Reserve the line, then paint the background rect behind it (before) and the text (after) — PDF paints in stream order.
           const yy = advance(lineHeightPt);
-          ops.push({ page, kind: 'rect', x: leftPt, y: yy - (lineHeightPt - ASCENT * sz), w: contentWidthPt, h: lineHeightPt, rgb: CODEBG });
-          T(leftPt + padPt, yy, ln, F.mono, sz, TEXT);
+          ops.push({ page, kind: 'rect', x: curLeft(), y: yy - (lineHeightPt - ASCENT * sz), w: curWidth(), h: lineHeightPt, rgb: CODEBG });
+          T(curLeft() + padPt, yy, ln, F.mono, sz, TEXT);
         }
         y -= baseSize * 0.6;
         break;
@@ -339,7 +415,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
           const yTop = advance(rowH); // baseline slot for first line region
           const rowTopY = yTop + ASCENT * sz + padPt;
           const rowBotY = rowTopY - rowH;
-          let x = leftPt;
+          let x = curLeft();
           for (let c = 0; c < cols.length; c++) {
             if (headerRow) ops.push({ page, kind: 'rect', x, y: rowBotY, w: cols[c] ?? 0, h: rowH, rgb: hexToRgb01(options.colors.codeBg) });
             // cell text lines
@@ -354,8 +430,8 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
           }
           // right border + horizontal borders
           ops.push({ page, kind: 'line', x1: x, y1: rowBotY, x2: x, y2: rowTopY, wPt: 0.4, rgb: TBORDER });
-          ops.push({ page, kind: 'line', x1: leftPt, y1: rowTopY, x2: x, y2: rowTopY, wPt: 0.4, rgb: TBORDER });
-          ops.push({ page, kind: 'line', x1: leftPt, y1: rowBotY, x2: x, y2: rowBotY, wPt: 0.4, rgb: TBORDER });
+          ops.push({ page, kind: 'line', x1: curLeft(), y1: rowTopY, x2: x, y2: rowTopY, wPt: 0.4, rgb: TBORDER });
+          ops.push({ page, kind: 'line', x1: curLeft(), y1: rowBotY, x2: x, y2: rowBotY, wPt: 0.4, rgb: TBORDER });
         };
         y -= baseSize * 0.2;
         if (PAG.keepTablesTogether) {
@@ -385,19 +461,19 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
         const lineHt = sz * 1.35;
         y -= baseSize * 0.1;
         for (const e of b.entries) {
-          const valLines = wrapRuns([{ text: e.value, fontKey: F.body }], contentWidthPt - keyW, sz);
+          const valLines = wrapRuns([{ text: e.value, fontKey: F.body }], curWidth() - keyW, sz);
           const lns = valLines.length ? valLines : [{ segments: [], widthPt: 0 }];
           for (let li = 0; li < lns.length; li++) {
             const yy = advance(lineHt);
-            if (li === 0) T(leftPt, yy, e.key, F.body, sz, MUTED); // key (muted) only on the first wrapped line
-            for (const seg of lns[li]?.segments ?? []) T(leftPt + keyW + seg.xPt, yy, seg.text, F.body, sz, TEXT);
+            if (li === 0) T(curLeft(), yy, e.key, F.body, sz, MUTED); // key (muted) only on the first wrapped line
+            for (const seg of lns[li]?.segments ?? []) T(curLeft() + keyW + seg.xPt, yy, seg.text, F.body, sz, TEXT);
           }
         }
         // hairline rule separating metadata from the body
         y -= baseSize * 0.2;
         const yy = advance(baseSize * 0.4);
         const midY = yy + ASCENT * sz * 0.5;
-        ops.push({ page, kind: 'line', x1: leftPt, y1: midY, x2: rightEdge, y2: midY, wPt: 0.4, rgb: TBORDER });
+        ops.push({ page, kind: 'line', x1: curLeft(), y1: midY, x2: curRight(), y2: midY, wPt: 0.4, rgb: TBORDER });
         y -= baseSize * 0.5;
         break;
       }
@@ -448,5 +524,5 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     }
   }
 
-  return { pageCount: page + 1, ops, endPage: page, endY: y };
+  return { pageCount: page + 1, ops, endPage: page, endY: y, headings };
 }

@@ -1,11 +1,9 @@
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
- *  Declarative for Obsidian ≥ 1.13 (`getSettingDefinitions`), with the
- *  deprecated imperative `display()` kept as the < 1.13 fallback — it walks
- *  the SAME definitions via renderImperative(), so there is a single source
- *  of truth (pattern copied from ../markdown-presentation/src/settings.ts).
- *  minAppVersion stays 1.8.7: the fallback is load-bearing, not hypothetical.
+ *  Declarative (`getSettingDefinitions`, minAppVersion 1.15.1): Obsidian draws
+ *  the tab itself and never calls a `display()` beside it; a structural change
+ *  redraws with `this.update()`.
  *
  *  Plain rows bind by key ↔ get/setControlValue; those two methods are
  *  OVERRIDDEN with an explicit switch, so the framework default is never
@@ -27,7 +25,7 @@
  * ------------------------------------------------------------------ */
 
 import { App, Notice, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from 'obsidian';
-import { t } from '../i18n/strings';
+import { t, getLang } from '../i18n/strings';
 import {
   DEFAULT_SETTINGS, STILE, LETTER_LABELS,
   type LetterheadSettings, type SenderSettings,
@@ -35,9 +33,9 @@ import {
 import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE } from '../core/filename';
 import { normStil, normSprache } from '../core/frontmatter';
 import { PRESET_CSS } from './html-engine';
-import { helpDefinition } from './help-row';
 import { confirmAction } from '../vendor/kit-obsidian/confirm';
-import { renderSettingDefinitions, settingBodyHost, refreshSettingsTab } from '../vendor/kit-obsidian/settings_walker';
+import { helpSettingDefinitionFor } from '../vendor/kit-obsidian/help-setting';
+import { settingBodyHost } from '../vendor/kit-obsidian/setting-body-host';
 
 /** Minimal shape the settings tab needs from the plugin instance. The
  *  full plugin class (LetterheadPlugin) is ported in Task D4; this local
@@ -81,7 +79,8 @@ export class LetterheadSettingTab extends PluginSettingTab {
     ];
 
     return [
-      helpDefinition(),
+      // Help row (UI-STANDARD §8): first element; the repo name, not the plugin id.
+      helpSettingDefinitionFor({ repo: 'obsidian-letterhead', lang: getLang() }),
       {
         type: 'group',
         items: [
@@ -186,7 +185,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
     }
     s.customCss = PRESET_CSS;
     await this.plugin.saveSettings();
-    this.refreshUi();
+    this.update();
     new Notice(t('notice_preset_done'));
   }
 
@@ -294,37 +293,11 @@ export class LetterheadSettingTab extends PluginSettingTab {
       case 'filenameTemplate': s.filenameTemplate = String(value); break;
       // These change other rows' placeholders or a row's visibility, so the
       // tab must re-render after saving (old code called this.display()).
-      case 'stil': s.stil = String(value); await this.plugin.saveSettings(); this.refreshUi(); return;
-      case 'briefSprache': s.briefSprache = String(value); await this.plugin.saveSettings(); this.refreshUi(); return;
-      case 'outputMode': s.outputMode = String(value); await this.plugin.saveSettings(); this.refreshUi(); return;
+      case 'stil': s.stil = String(value); await this.plugin.saveSettings(); this.update(); return;
+      case 'briefSprache': s.briefSprache = String(value); await this.plugin.saveSettings(); this.update(); return;
+      case 'outputMode': s.outputMode = String(value); await this.plugin.saveSettings(); this.update(); return;
       default: return;
     }
     await this.plugin.saveSettings();
-  }
-
-  /* --- < 1.13 fallback -------------------------------------------- */
-
-  /** Not called on ≥ 1.13 (the framework renders declaratively). On < 1.13 it
-   *  walks the same definitions, so behaviour matches without a second source. */
-  display(): void { this.renderImperative(); }
-
-  private cleanupPrevious: () => void = () => {};
-
-  private renderImperative(): void {
-    const { containerEl } = this;
-    this.cleanupPrevious();
-    containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(
-      containerEl,
-      this.getSettingDefinitions(),
-      this,
-      this.app,
-    );
-  }
-
-  /** Re-render the tab. On ≥ 1.13 the declarative framework exposes update();
-   *  on the < 1.13 fallback that method does not exist, so re-run display(). */
-  private refreshUi(): void {
-    refreshSettingsTab(this, () => this.renderImperative());
   }
 }

@@ -41,7 +41,7 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 
 ## Voraussetzungen
 
-- **Obsidian 1.8.7 oder neuer** (Desktop und Mobile — das Plugin ist nicht desktop-only).
+- **Obsidian 1.15.1 oder neuer** (Desktop und Mobile — das Plugin ist nicht desktop-only).
 - **Desktop:** macOS, Windows oder Linux. Der Export schreibt eine PDF-Datei mit der Browser-Engine in Obsidian; der Druckdialog des Betriebssystems ist ein eigener Befehl für Papier.
 - **iPhone/iPad:** iOS/iPadOS. Der Export erzeugt ein Vektor-PDF im Plugin und übergibt es dem System-Teilen-Menü.
 - **Sonst nichts.** Keine Laufzeit-Abhängigkeiten, keine Node- oder Electron-APIs, keine Telemetrie; ohne Web-Bilder im Brief arbeitet das Plugin vollständig offline.

@@ -20,14 +20,15 @@ function setup(writeImpl: () => Promise<void>) {
   const settings = { ...DEFAULT_SETTINGS, customCss: 'body{color:red}' };
   const tab = new LetterheadSettingTab({ vault: { adapter: { write } } } as never,
     { manifest: { dir: '.obsidian/plugins/letterhead' }, settings, saveSettings: save, insertFrontmatterTemplate: () => {} } as never);
-  (tab as unknown as { refreshUi: () => void }).refreshUi = () => {};
+  const update = vi.fn();
+  (tab as unknown as { update: () => void }).update = update;
   const row = tab.getSettingDefinitions().flatMap((d) => (d as { items?: unknown[] }).items ?? [])
     .find((i) => (i as { name?: string }).name === 'Custom CSS (optional)') as { render: (s: unknown) => void };
   let click: () => Promise<void> = async () => {};
   const b: Record<string, unknown> = {};
   b.setButtonText = () => b; b.onClick = (f: () => Promise<void>) => { click = f; return b; };
   row.render({ addButton: (cb: (x: unknown) => void) => cb(b) });
-  return { settings, write, save, click: () => click() };
+  return { settings, write, save, update, click: () => click() };
 }
 
 describe('Reset preset', () => {
@@ -49,6 +50,7 @@ describe('Reset preset', () => {
     expect(t.write).toHaveBeenCalledWith('.obsidian/plugins/letterhead/custom-css-backup.css', 'body{color:red}');
     expect(t.settings.customCss).toBe(PRESET_CSS);
     expect(t.save).toHaveBeenCalledTimes(1);
+    expect(t.update).toHaveBeenCalledTimes(1);
   });
 
   it('lässt das CSS stehen, wenn die Sicherung scheitert', async () => {

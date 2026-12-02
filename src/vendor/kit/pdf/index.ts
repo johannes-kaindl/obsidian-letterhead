@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.96.0, src/pure/pdf/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/pure/pdf/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/index.ts
 import { pageSizePt } from './geometry';
 import { PdfWriter } from './writer';
+import type { PdfOutlineItem, HeadingMark } from './outline';
 import { layoutDocument } from './layout';
 import { Block } from './ir';
 import { LayoutOptions } from './options';
@@ -10,13 +11,17 @@ export * from './ir';
 export * from './options';
 export * from './dom-to-ir';
 export * from './code-blocks';
+export * from './callout-kinds';
+export * from './outline';
 export { imageToJpeg } from './image';
 export { layoutDocument } from './layout';
 export type { DrawOp } from './layout';
 
 // End-to-end: IR + options → PDF bytes. Synchronous; images must be pre-decoded.
-export function renderPdf(doc: Block[], options: LayoutOptions): Uint8Array {
-  const { pageCount, ops } = layoutDocument(doc, options);
+// `extra.outline` (seit Welle 40): Lesezeichen-Gliederung. Eine fertige Baumstruktur (`PdfOutlineItem[]`) oder eine Funktion, die aus den Überschriften des Layouts eine baut
+// (`outlineFromHeadings` für die Gliederung nach Überschriften, oder eine eigene, die Seiten und Höhen aus `HeadingMark` nimmt). Ohne `outline` ist das PDF byte-gleich zum Stand davor.
+export function renderPdf(doc: Block[], options: LayoutOptions, extra?: { outline?: PdfOutlineItem[] | ((headings: HeadingMark[]) => PdfOutlineItem[]) }): Uint8Array {
+  const { pageCount, ops, headings } = layoutDocument(doc, options);
   const { wPt, hPt } = pageSizePt(options.page.size);
   const writer = new PdfWriter(wPt, hPt);
   const pages = [];
@@ -34,5 +39,7 @@ export function renderPdf(doc: Block[], options: LayoutOptions): Uint8Array {
       pg.image(name, op.x, op.y, op.w, op.h);
     }
   }
+  const outline = extra?.outline;
+  if (outline) writer.setOutline(typeof outline === 'function' ? outline(headings) : outline);
   return writer.build();
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { t, detectUiLang, UI_STRINGS } from '../../src/i18n/strings';
+import { t, UI_STRINGS } from '../../src/i18n/strings';
 
 describe('i18n strings', () => {
   it('t() returns a non-empty string for a known key', () => {
@@ -12,8 +12,8 @@ describe('i18n strings', () => {
     expect(t('this_key_does_not_exist')).toBe('this_key_does_not_exist');
   });
 
-  it('detectUiLang() returns "de" or "en"', () => {
-    expect(['de', 'en']).toContain(detectUiLang());
+  it('fills the named count in the degradation notice', () => {
+    expect(t('notice_simplified', { n: 3 })).toBe('Letterhead: 3 element(s) were simplified for the PDF.');
   });
 
   it('UI_STRINGS has both en and de tables with matching key sets', () => {

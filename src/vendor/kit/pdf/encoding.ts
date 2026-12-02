@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.96.0, src/pure/pdf/encoding.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/pure/pdf/encoding.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/encoding.ts
 // Pure PDF encoding helpers. No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js
@@ -45,4 +45,17 @@ export function pdfTextBytes(str: string): number[] {
     out.push(b);
   }
   return out;
+}
+
+/* PDF-Textstring für Lesezeichen-Titel (ISO 32000, 7.9.2.2): reines ASCII als Literal in Klammern, alles andere als UTF-16BE mit Byte-Order-Mark in einer Hex-Zeichenkette.
+   Anders als der Seitentext (`pdfTextBytes`, Core-14, WinAnsi) kennt ein Titel jedes Zeichen — Umlaute, Kyrillisch, CJK, Emoji — weil der Leser ihn mit eigener Schrift setzt. Ein JS-String ist
+   schon UTF-16, die Code-Einheiten gehen unverändert hinaus (ein Surrogatpaar bleibt ein Paar). Steuerzeichen (< 0x20, 0x7F) laufen ebenfalls über Hex, ein Literal müsste sie maskieren. */
+export function pdfTextString(str: string): string {
+  const s = String(str == null ? '' : str);
+  let ascii = true;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c < 0x20 || c > 0x7E) { ascii = false; break; } }
+  if (ascii) return '(' + s.replace(/[\\()]/g, '\\$&') + ')';
+  let hex = 'FEFF';
+  for (let i = 0; i < s.length; i++) hex += s.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0');
+  return '<' + hex + '>';
 }

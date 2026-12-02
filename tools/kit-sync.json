@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.96.0"
+      "ref": "0.116.0"
     },
     "code-kit": {
-      "ref": "0.27.1"
+      "ref": "0.97.0"
     }
   },
   "targets": [
@@ -18,8 +18,7 @@
           "../../vendor/code-kit/pure/",
           "../"
         ]
-      ],
-      "ref": "0.96.0"
+      ]
     },
     {
       "dir": "src/vendor/kit",
@@ -27,74 +26,10 @@
       "from": "src/pure",
       "modules": [
         "vault-path",
-        "mermaid-wait"
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
-        "filename-template",
-        "data-url",
-        "local-stamp"
-      ]
-    },
-    {
-      "dir": "src/vendor/kit-obsidian",
-      "source": "obsidian-kit",
-      "from": "src/obsidian",
-      "modules": [
-        "settings_walker",
-        "folder-suggest",
-        "help-setting",
-        "confirm",
-        "share-export",
-        "setting-body-host"
-      ],
-      "rewrite": [
-        [
-          "../vendor/code-kit/pure/",
-          "../kit/"
-        ]
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
-        "timeout",
-        "css-color"
-      ],
-      "ref": "0.63.0"
-    },
-    {
-      "dir": "src/vendor/kit-obsidian",
-      "source": "obsidian-kit",
-      "from": "src/obsidian",
-      "modules": [
-        "clock",
-        "print-to-pdf",
-        "inline-images"
-      ],
-      "rewrite": [
-        [
-          "../vendor/code-kit/pure/",
-          "../kit/"
-        ],
-        [
-          "../pure/",
-          "../kit/"
-        ]
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "obsidian-kit",
-      "from": "src/pure",
-      "modules": [
-        "image-source"
+        "mermaid-wait",
+        "image-source",
+        "frontmatter",
+        "print-css"
       ],
       "rewrite": [
         [
@@ -108,26 +43,55 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
-        "fences"
-      ],
-      "ref": "0.77.0"
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
+        "filename-template",
+        "data-url",
+        "local-stamp",
+        "timeout",
+        "css-color",
+        "fences",
         "rel-path",
         "run-exclusive",
-        "error-message"
+        "error-message",
+        "fold-case",
+        "html-escape",
+        "print-document",
+        "i18n"
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-obsidian",
+      "source": "obsidian-kit",
+      "from": "src/obsidian",
+      "modules": [
+        "settings_walker",
+        "folder-suggest",
+        "help-setting",
+        "confirm",
+        "share-export",
+        "setting-body-host",
+        "clock",
+        "print-to-pdf",
+        "inline-images",
+        "plugin-language"
       ],
-      "ref": "0.76.0"
+      "rewrite": [
+        [
+          "../vendor/code-kit/pure/",
+          "../kit/"
+        ],
+        [
+          "../pure/",
+          "../kit/"
+        ]
+      ]
     },
     {
       "dir": "tests/vendor/kit",
       "source": "obsidian-kit",
       "from": "src/testing",
-      "modules": ["linear-probe"]
+      "modules": [
+        "linear-probe"
+      ]
     }
   ]
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.96.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Block, Inline, ListItem, Cell, Align } from './ir';
 import type { ExtractedCode } from './code-blocks';
 
@@ -8,6 +8,8 @@ const isText = (n: Node) => n.nodeType === 3;
 const isElem = (n: Node) => n.nodeType === 1;
 
 const hasClass = (el: Element, c: string) => ` ${el.getAttribute('class') || ''} `.includes(` ${c} `);
+// A rendered callout: `div.callout` in the preview, `details.callout` after the kit's `foldCallouts` (export). Obsidian 1.15.1 writes `data-callout="<type as written, lower case>"`.
+const isCallout = (el: Element): boolean => (nameOf(el) === 'DIV' || nameOf(el) === 'DETAILS') && hasClass(el, 'callout');
 const isMathEl = (el: Element) => {
   const nm = nameOf(el);
   return nm === 'MJX-CONTAINER' || nm === 'MATH' || hasClass(el, 'math');
@@ -128,6 +130,7 @@ function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boole
       }
       if (nm === 'UL' || nm === 'OL') continue; // nested lists are handled as separate child blocks
       if (nm === 'INPUT') continue; // the task checkbox is surfaced via taskMarker, not as a run
+      if (isCallout(c as Element)) continue; // a callout inside a list item is a block of its own (parseList), not a run of the item's text
       const gph = graphicPlaceholder(c as Element, ph);
       if (gph) { acc.push({ text: gph }); if (stats) stats.graphics++; continue; }
       const next = {
@@ -165,6 +168,7 @@ function ownImages(li: Element, listEl: Element): HTMLImageElement[] {
     while (p && p !== listEl) {
       const nm = nameOf(p);
       if (nm === 'UL' || nm === 'OL') return false;
+      if (isCallout(p)) return false; // the callout claims its own images (parseCallout), in the order resolveImages walks
       p = p.parentElement;
     }
     return true;
@@ -204,6 +208,24 @@ export function domToIrSync(
     return i === null ? null : (codes[i] ?? null);
   };
 
+  // Callout → IR block. Title: the formatted runs of `.callout-title-inner` (Obsidian writes the type name there when the note gives no title; the fallback below covers a DOM without it).
+  // Body: the content element read like a blockquote, so nested callouts, lists, code and tables recurse through the same walker and the image order stays depth-first.
+  const parseCallout = (el: Element): Block => {
+    const kind = (el.getAttribute('data-callout') || 'note').trim().toLowerCase() || 'note';
+    const head = Array.from(el.children).find((c) => hasClass(c, 'callout-title') || nameOf(c) === 'SUMMARY');
+    const inner = head ? (head.querySelector('.callout-title-inner') ?? (nameOf(head) === 'SUMMARY' ? head : null)) : null;
+    let title = inner ? inlinesOf(inner, placeholders, gstats) : [];
+    if (!title.length) title = [{ text: kind.charAt(0).toUpperCase() + kind.slice(1) }];
+    const content = Array.from(el.children).find((c) => hasClass(c, 'callout-content'));
+    let body: Block[] = [];
+    if (content) {
+      const sub = domToIrSync(content as HTMLElement, opts);
+      body = sub.blocks; imageEls.push(...sub.imageEls); unsupportedCount += sub.unsupportedCount;
+    }
+    const collapsed = el.getAttribute('data-callout-fold') === '-' || hasClass(el, 'is-collapsed');
+    return collapsed ? { type: 'callout', kind, title, blocks: body, collapsed: true } : { type: 'callout', kind, title, blocks: body };
+  };
+
   const parseList = (listEl: Element): ListItem[] => {
     const items: ListItem[] = [];
     for (const li of Array.from(listEl.children)) {
@@ -220,6 +242,7 @@ export function domToIrSync(
       for (const sub of Array.from(li.children)) {
         const nm = nameOf(sub);
         if (nm === 'UL' || nm === 'OL') childBlocks.push({ type: 'list', ordered: nm === 'OL', items: parseList(sub) });
+        else if (isCallout(sub)) childBlocks.push(parseCallout(sub));
       }
       const inl = inlinesOf(li, placeholders, gstats);
       const mark = taskMarker(li);
@@ -286,6 +309,7 @@ export function domToIrSync(
       else if (nm === 'TABLE') blocks.push(parseTable(el));
       else if (nm === 'IMG') { blocks.push({ type: 'image', data: EMPTY, wPx: 0, hPx: 0, alt: (el as HTMLImageElement).getAttribute('alt') || undefined }); imageEls.push(el as HTMLImageElement); }
       else if (nm === 'HR') blocks.push({ type: 'hr' });
+      else if (isCallout(el)) blocks.push(parseCallout(el));
       else if (nm === 'DIV' || nm === 'SECTION' || nm === 'ARTICLE') {
         const ph = graphicPlaceholder(el, placeholders);
         if (ph) { blocks.push({ type: 'unsupported', text: ph }); unsupportedCount++; }
@@ -322,6 +346,7 @@ export async function resolveImages(
       return { type: 'image', data: dec.data, wPx: dec.wPx, hPx: dec.hPx, alt: b.alt };
     }
     if (b.type === 'blockquote') return { type: 'blockquote', blocks: await Promise.all(b.blocks.map(mapBlock)) };
+    if (b.type === 'callout') return { ...b, blocks: await Promise.all(b.blocks.map(mapBlock)) }; // `map` runs synchronously: the image index is taken in document order, as for a blockquote
     // List items carry image blocks in `children` since 0.42.0. `map` runs synchronously, so the
     // image index is taken in depth-first order — the order domToIrSync collected imageEls in.
     if (b.type === 'list') {

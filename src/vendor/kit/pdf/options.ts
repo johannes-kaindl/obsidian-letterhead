@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.96.0, src/pure/pdf/options.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/pure/pdf/options.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/options.ts
 export type FontChoice = 'sans' | 'serif' | 'mono';
 
@@ -26,6 +26,8 @@ export interface LayoutOptions {
   frame: { title: string | null; pageNumbers: boolean; runningHeaderFooter: RunningHF | null };
   image: { maxWidthPct: number };
   pagination: PaginationOptions;
+  // Farben je Callout-Typ (`#rrggbb`, Schlüssel: geschriebener Typ oder Grundtyp); fehlt ein Typ, gilt `CALLOUT_COLORS` aus `callout-kinds` (seit Welle 40).
+  callout?: { colors?: Record<string, string> };
 }
 
 export const DEFAULT_OPTIONS: LayoutOptions = {
