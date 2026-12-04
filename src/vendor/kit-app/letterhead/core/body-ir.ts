@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.124.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Body-IR — cursor hand-off (main.js.reference:1996-2033).
  *

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.124.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  The fields "Insert letter frontmatter into note" adds: only those the
  *  note does not carry yet under any of the spellings listed here, with
