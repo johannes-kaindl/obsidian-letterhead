@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Commands at Obsidian’s command line interface: `letterhead:status`, `letterhead:export`, `letterhead:export-vector` and `letterhead:insert-frontmatter`, each of the writing ones with a dry run and a note named by `path=` or `file=` (see “Command line” in the README).
+
 ### Changed
 - The field reference in the settings keeps the same inner spacing as the rows around it.
 - Letterhead’s code now lives in the shared library the author’s plugins are built from; the plugin itself only starts it. Export, preview and settings behave as before.
@@ -23,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Frontmatter keys now also match when an umlaut is stored decomposed (pasted text, macOS file names).
 
 ### Fixed
+- With the output target “Obsidian’s attachment folder”, the folder is now looked up for the exported note, also when another note became active while the letter was drawn.
 - Images whose link in the letter body is percent-encoded (`My%20Picture.png`) or starts with `./` now appear in the vector PDF instead of a placeholder.
 - The vector PDF no longer waits forever when an image in the letter sits on a server that never answers; after 10 seconds the export goes on.
 

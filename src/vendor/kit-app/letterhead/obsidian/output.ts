@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF output — hand the finished PDF bytes to the configured target.
  *
@@ -14,7 +14,7 @@
 import { Notice, type App } from 'obsidian';
 import { t, getLang } from '../strings';
 import type { OutputDestination } from '../../../kit/output-target';
-import { writeExportOutput } from '../../../kit-obsidian/export-output';
+import { resolveExportPath, writeExportOutput, type ExportOutputOptions } from '../../../kit-obsidian/export-output';
 import {
   shareFile, SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN, type ShareExportStrings,
 } from '../../../kit-obsidian/share-export';
@@ -58,23 +58,35 @@ export interface WritePdfOptions {
   isMobile?: boolean;
 }
 
-/** Writes `bytes` as a PDF and hands it to the user. A letter PDF is never overwritten silently:
- *  a taken name gets the next free number. For 'share' the PDF goes into the hidden export dir
- *  and is offered via the share sheet. */
-export async function writePdf(app: App, bytes: Uint8Array, mode: OutputMode, opts: WritePdfOptions): Promise<void> {
-  const result = await writeExportOutput(app, bytes, {
+/** `path: null` for the share sheet. */
+export type WritePdfResult = { ok: true; path: string | null } | { ok: false; message: string };
+
+function exportOptions(mode: OutputMode, opts: WritePdfOptions): ExportOutputOptions {
+  return {
     destination: DESTINATION[mode], baseName: opts.baseName, extension: EXTENSION, mime: PDF_MIME,
     noteDir: opts.noteDir, customFolder: opts.customFolder, attachmentPath: opts.attachmentPath,
     fallbackName: FALLBACK_NAME, ifExists: 'number', share: { dir: EXPORT_DIR, strings: shareStrings() },
-  });
+  };
+}
+
+/** The path `writePdf` would take with the same options, without writing anything; `null` for the share sheet. */
+export async function planPdfPath(app: App, mode: OutputMode, opts: WritePdfOptions): Promise<string | null> {
+  return (await resolveExportPath(app, exportOptions(mode, opts))).path;
+}
+
+/** Writes `bytes` as a PDF and hands it to the user. A letter PDF is never overwritten silently:
+ *  a taken name gets the next free number. For 'share' the PDF goes into the hidden export dir
+ *  and is offered via the share sheet. */
+export async function writePdf(app: App, bytes: Uint8Array, mode: OutputMode, opts: WritePdfOptions): Promise<WritePdfResult> {
+  const result = await writeExportOutput(app, bytes, exportOptions(mode, opts));
   if (!result.ok) {
     console.error('Letterhead: PDF export failed', result.message);
     // In share mode the share helper has already shown the failure notice.
     if (mode !== 'share') new Notice(t('notice_share_failed'));
-    return;
+    return { ok: false, message: result.message };
   }
   // The share helper shows its own notices.
-  if (result.destination === 'share') return;
+  if (result.destination === 'share') return { ok: true, path: null };
   new Notice(t('notice_saved') + result.path);
   // Mobile has no file manager to reveal it in — offer the share sheet.
   if (shouldShareAfterSave(mode, opts.isMobile === true)) {
@@ -85,4 +97,5 @@ export async function writePdf(app: App, bytes: Uint8Array, mode: OutputMode, op
       new Notice(t('notice_share_failed'));
     }
   }
+  return { ok: true, path: result.path };
 }

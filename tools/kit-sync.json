@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.117.0"
+      "ref": "50575de04b965c626f7e7fdf139c0e0112573329"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.103.0"
     }
   },
   "targets": [
@@ -63,7 +63,8 @@
         "filename-policy",
         "csp",
         "frontmatter-field",
-        "is-record"
+        "is-record",
+        "cli-contract"
       ]
     },
     {
@@ -83,7 +84,9 @@
         "path-reservation",
         "replace-file-safely",
         "resolve-link",
-        "render-note"
+        "render-note",
+        "cli-actions",
+        "attachment-path"
       ],
       "rewrite": [
         [
@@ -172,6 +175,14 @@
         ]
       ],
       "vendorJson": false
+    },
+    {
+      "dir": "tests/vendor/kit",
+      "source": "obsidian-kit",
+      "from": "src/testing",
+      "modules": [
+        "obsidian-mock"
+      ]
     }
   ]
 }

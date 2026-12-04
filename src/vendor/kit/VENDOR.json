@@ -1,11 +1,11 @@
 {
   "source": "obsidian-kit",
-  "version": "0.117.0",
-  "sha": "23393a7",
+  "version": "0.121.0",
+  "sha": "50575de",
   "vendored": "pdf/*.ts, vault-path.ts, mermaid-wait.ts, image-source.ts, frontmatter.ts, print-css.ts, output-target.ts, link-target.ts",
-  "code_kit_version": "0.97.0",
-  "code_kit_sha": "d472452",
-  "code_kit_vendored": "filename-template.ts, data-url.ts, local-stamp.ts, timeout.ts, css-color.ts, fences.ts, rel-path.ts, run-exclusive.ts, error-message.ts, fold-case.ts, html-escape.ts, print-document.ts, i18n.ts, ensure-dir.ts, bytes-equal.ts, filename-policy.ts, csp.ts, frontmatter-field.ts, is-record.ts",
+  "code_kit_version": "0.103.0",
+  "code_kit_sha": "d268922",
+  "code_kit_vendored": "filename-template.ts, data-url.ts, local-stamp.ts, timeout.ts, css-color.ts, fences.ts, rel-path.ts, run-exclusive.ts, error-message.ts, fold-case.ts, html-escape.ts, print-document.ts, i18n.ts, ensure-dir.ts, bytes-equal.ts, filename-policy.ts, csp.ts, frontmatter-field.ts, is-record.ts, cli-contract.ts",
   "note": "Verbatim snapshot aus ZWEI Quellen. Never hand-edit. Pins in tools/kit-sync.json, re-vendor via tools/sync-kit.sh (zentrales kit-sync im Dach, liest aus den Tag-Refs). Seit obsidian-kit 2ab1bb5 liegt die domaenenfreie pure-Teilmenge in code-kit; der Kopf jeder Datei nennt ihre Herkunft.",
   "license": "AGPL-3.0-or-later"
 }

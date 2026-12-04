@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -21,7 +21,7 @@
  *  surfaces as a Notice.
  * ------------------------------------------------------------------ */
 
-import { Notice, Component, MarkdownRenderer, Platform, normalizePath, type App, type Plugin, type TFile } from 'obsidian';
+import { Notice, Component, MarkdownRenderer, Platform, getFrontMatterInfo, normalizePath, parseYaml, type App, type Plugin, type TFile } from 'obsidian';
 
 import { layoutHead } from '../core/head-layout';
 import { layoutBody } from '../core/body-ir';
@@ -32,6 +32,7 @@ import { bytesToBase64, mimeForExtension } from '../../../kit/data-url';
 import { localDate } from '../../../kit/local-stamp';
 import { buildFilename, migrateFilenameTemplate, isoDate, type FilenameValues } from '../core/filename';
 import { dinGeometry, DEFAULT_SETTINGS, LETTER_LABELS, type LetterheadSettings } from '../core/model';
+import { missingLetterFields } from '../core/insert-fields';
 import { ALIASES, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
 import { buildFmIndex, getField } from '../../../kit/frontmatter-field';
 import { splitFrontmatter } from '../../../kit/frontmatter';
@@ -48,7 +49,10 @@ import { renderPdfBytes } from './pdf-route';
 import { isDesktopPrintAvailable, printHtmlToPdf } from '../../../kit-obsidian/print-to-pdf';
 import { inlineImages } from '../../../kit-obsidian/inline-images';
 import { resolveLinkTarget } from '../../../kit-obsidian/resolve-link';
-import { writePdf, type OutputMode } from './output';
+import { planPdfPath, writePdf, type OutputMode, type WritePdfOptions, type WritePdfResult } from './output';
+import { peekAttachmentPath } from '../../../kit-obsidian/attachment-path';
+import { errorMessage } from '../../../kit/error-message';
+import type { CliRegistration } from '../../../kit-obsidian/cli-actions';
 import { t } from '../strings';
 
 /* Width of the letter body (210 mm minus the 25 mm and 20 mm margins), in CSS pixels: diagrams are sized as they print. */
@@ -103,12 +107,35 @@ type LetterModelResolved = {
   baseName: string;
 };
 
+/** What the frontmatter of a note and the settings say about its letter, before anything is read from the text or drawn. */
+export type LetterFields = Omit<LetterModelResolved, 'bodyMarkdown' | 'bodyHtml' | 'logo'>;
+
+/** `auto`: the way of the main export command (browser PDF where there is one, else the vector PDF); `vector`: the vector PDF. */
+export type ExportWay = 'auto' | 'vector';
+export type PdfEngine = 'browser' | 'vector';
+
+/** What one export did. The notices of the app are shown by the steps themselves. */
+export interface LetterExport {
+  saved: WritePdfResult;
+  /** The engine whose bytes were saved. */
+  engine: PdfEngine;
+  /** Why the browser PDF failed before the vector PDF took over; `null` when it did not fail. */
+  browserFailure: string | null;
+  recipientMissing: boolean;
+  /** A logo is switched on and could not be read; the letter has none. */
+  logoMissing: boolean;
+  /** Blocks of the text the vector engine could only simplify. */
+  simplified: number;
+}
+
 /** Das Plugin ohne `main.ts`: Einstellungen, Rendern, Export-Wege. Die Befehle registriert `mountLetterhead` (`../index.ts`). */
 export class LetterheadApp {
   app: App;
   declare settings: LetterheadSettings;
   /** The Kit print module; replaceable so a test or the smoke driver can stand in for the <webview>. */
   desktopPrint: typeof printHtmlToPdf = printHtmlToPdf;
+  /** What the registration at the Obsidian CLI came to (`mountLetterhead`). */
+  declare cli: CliRegistration;
 
   constructor(readonly plugin: Plugin) {
     this.app = plugin.app;
@@ -116,45 +143,46 @@ export class LetterheadApp {
 
   get manifest(): { dir?: string } { return this.plugin.manifest; }
 
+  /** The active Markdown note, or `null` after saying that there is none. */
+  private activeNote(): TFile | null {
+    const file = this.app.workspace.getActiveFile();
+    if (!file || file.extension !== 'md') { new Notice(t('notice_open_note')); return null; }
+    return file;
+  }
+
   /* Adds the most important letter fields to the active note's frontmatter
      without touching existing values (uses Obsidian's processFrontMatter). */
   async insertFrontmatterTemplate(): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file || file.extension !== 'md') { new Notice(t('notice_open_note')); return; }
-    const now = new Date();
-    const iso = localDate(now);
-    const lang = normSprache(this.settings.briefSprache) || 'de';
-    const K = lang === 'en'
-      ? { recipient: 'recipient', betreff: 'subject', anrede: 'salutation', ort: 'place',
-          datum: 'date', anlagen: 'enclosures', gruss: 'closing', unterschrift: 'signature',
-          stil: 'style', infozeile: 'layout', sprache: 'language' }
-      : { recipient: 'empfaenger', betreff: 'betreff', anrede: 'anrede', ort: 'ort',
-          datum: 'datum', anlagen: 'anlagen', gruss: 'gruss', unterschrift: 'unterschrift',
-          stil: 'stil', infozeile: 'infozeile', sprache: 'sprache' };
+    const file = this.activeNote();
+    if (!file) return;
     try {
-      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        const has = (...keys: string[]): boolean => keys.some((k) => fm[k] !== undefined);
-        const labels = (LETTER_LABELS as Record<string, typeof LETTER_LABELS.de>)[lang] || LETTER_LABELS.de;
-        if (!has('empfaenger', 'empfänger', 'recipient', 'an', 'to', 'adresse', 'anschrift')) fm[K.recipient] = ['', '', '', ''];
-        if (!has('betreff', 'subject', 're')) fm[K.betreff] = '';
-        if (!has('anrede', 'salutation')) fm[K.anrede] = labels.salutation;
-        if (!has('ort', 'place', 'stadt', 'city')) fm[K.ort] = '';
-        if (!has('datum', 'date')) fm[K.datum] = iso;
-        if (!has('anlagen', 'anlage', 'attachments', 'enclosures')) fm[K.anlagen] = [];
-        if (!has('gruss', 'gruß', 'grussformel', 'closing', 'signoff')) fm[K.gruss] = this.settings.defaultGruss || labels.closing;
-        if (!has('unterschrift', 'signatur', 'signature', 'gezeichnet')) fm[K.unterschrift] = (this.settings.sender && this.settings.sender.name) || '';
-        if (!has('stil', 'style', 'design', 'variante')) fm[K.stil] = '';
-        if (!has('infozeile', 'layout')) fm[K.infozeile] = '';
-        if (!has('sprache', 'language', 'lang', 'briefsprache')) fm[K.sprache] = lang;
-        for (let i = 1; i <= 4; i++) {
-          if (!has('info_' + i, 'info' + i, 'infoblock_' + i, 'info_block_' + i)) fm['info_' + i] = '';
-        }
-      });
+      await this.addLetterFields(file);
       new Notice(t('notice_fm_added'));
     } catch (e) {
       console.error('Letterhead: frontmatter insert failed', e);
       new Notice(t('notice_fm_failed'));
     }
+  }
+
+  /** Adds the letter fields the note lacks and names them. */
+  async addLetterFields(file: TFile): Promise<string[]> {
+    const today = localDate(new Date());
+    let added: string[] = [];
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      const missing = missingLetterFields(fm, this.settings, today);
+      for (const [key, value] of missing) fm[key] = value;
+      added = missing.map(([key]) => key);
+    });
+    return added;
+  }
+
+  /** The letter fields {@link addLetterFields} would add, read from the file. Writes nothing. Throws when the frontmatter block is no
+   *  list of keys and values. */
+  async plannedLetterFields(file: TFile): Promise<string[]> {
+    const info = getFrontMatterInfo(await this.app.vault.read(file));
+    const parsed: unknown = info.exists ? (parseYaml(info.frontmatter) ?? {}) : {};
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('the frontmatter block is no list of keys and values');
+    return missingLetterFields(parsed as Record<string, unknown>, this.settings, localDate(new Date())).map(([key]) => key);
   }
 
   async loadSettings(): Promise<void> {
@@ -252,18 +280,29 @@ export class LetterheadApp {
     }
   }
 
-  /* ---- resolve the active note into a letter model ---- */
+  /* ---- resolve a note into a letter model ---- */
 
   async resolveLetter(): Promise<LetterModelResolved | null> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file || file.extension !== 'md') { new Notice(t('notice_open_note')); return null; }
+    const file = this.activeNote();
+    return file ? this.resolveNote(file) : null;
+  }
+
+  /** The complete letter of one note: its fields, its text (also drawn as HTML) and the logo. */
+  async resolveNote(file: TFile): Promise<LetterModelResolved> {
+    const { body } = splitFrontmatter(await this.app.vault.cachedRead(file));
+    const bodyHtml = await this.renderMarkdownToHtml(body, file.path);
+    const model: LetterModelResolved = { ...this.letterFields(file), logo: await this.loadLogo(), bodyMarkdown: body, bodyHtml };
+    if (model.recipient.length === 0) new Notice(t('notice_no_recipient'));
+    return model;
+  }
+
+  /** The fields of the letter of one note, from Obsidian's metadata and the settings. Reads nothing else and draws nothing: the
+   *  file name of an export needs no more. */
+  letterFields(file: TFile): LetterFields {
     const cache = this.app.metadataCache.getFileCache(file);
     // The kit reads a dot in a key as a path; the frontmatter reference promises that `.` is ignored (`Your.ref` = `yourref`).
     const idx = buildFmIndex(Object.fromEntries(Object.entries(cache?.frontmatter ?? {}).map(([k, v]) => [k.split('.').join(''), v])));
     const s = this.settings;
-
-    const { body } = splitFrontmatter(await this.app.vault.cachedRead(file));
-    const bodyHtml = await this.renderMarkdownToHtml(body, file.path);
 
     /* sender precedence: specific field > `absender:` list > settings profile */
     const abs = parseAbsenderLines(toLines(getField(idx, ALIASES.absender)));
@@ -303,7 +342,7 @@ export class LetterheadApp {
 
     const ihrSchreibenRaw = getField(idx, ALIASES.ihrSchreiben);
 
-    const model: LetterModelResolved = {
+    return {
       recipient: toLines(getField(idx, ALIASES.recipient)),
       betreff: (getField(idx, ALIASES.betreff) as string) || '',
       anrede: (getField(idx, ALIASES.anrede) as string) || '',
@@ -327,16 +366,10 @@ export class LetterheadApp {
       senderName, senderZusatz, senderStrasse, senderPlzOrt,
       senderTelefon, senderEmail, senderWeb,
       ruecksende,
-      logo: await this.loadLogo(),
-      bodyMarkdown: body,
-      bodyHtml,
       sourcePath: file.path,
       sourceFile: file,
       baseName: file.basename || 'Brief',
     };
-
-    if (model.recipient.length === 0) new Notice(t('notice_no_recipient'));
-    return model;
   }
 
   /* ---- image decode for body <img> (data: / app: / vault-relative) ---- */
@@ -362,7 +395,7 @@ export class LetterheadApp {
 
   /* ---- vector PDF: merge head pass + body pass into one writer ---- */
 
-  async buildPdfBytes(model: LetterModelResolved): Promise<Uint8Array> {
+  async buildPdfBytes(model: LetterModelResolved, report?: { simplified: number }): Promise<Uint8Array> {
     const settings = this.settings;
 
     // 1. Logo first: its drawn size places the sender name next to it (showNameWithLogo).
@@ -437,6 +470,7 @@ export class LetterheadApp {
 
     // Degradation surfaces as a Notice (replaces the old HTML/print fallback).
     if (simplified > 0) new Notice(t('notice_simplified', { n: simplified }));
+    if (report) report.simplified = simplified;
 
     // 6. Merge head + body ops into one writer.
     const pageCount = Math.max(1, body.pageCount);
@@ -459,8 +493,8 @@ export class LetterheadApp {
     return writer.build();
   }
 
-  /** Letter model → the values the filename template can substitute. */
-  filenameValues(model: LetterModelResolved): FilenameValues {
+  /** Letter fields → the values the filename template can substitute. */
+  filenameValues(model: LetterFields): FilenameValues {
     return {
       notiz: model.baseName || '',
       datum: model.datumIso || '',
@@ -472,25 +506,75 @@ export class LetterheadApp {
   }
 
   /** Filename for this letter, per the configured scheme. */
-  letterFilename(model: LetterModelResolved): string {
+  letterFilename(model: LetterFields): string {
     return buildFilename(this.settings.filenameTemplate, this.filenameValues(model));
   }
 
-  /** Hands finished PDF bytes to the configured output target (and, on mobile, to the share sheet). */
-  async savePdf(model: LetterModelResolved, bytes: Uint8Array): Promise<void> {
-    const noteDir = model.sourceFile && model.sourceFile.parent ? model.sourceFile.parent.path : '';
-    const baseName = this.letterFilename(model);
-    const mode = (this.settings.outputMode || 'nextToNote') as OutputMode;
-    const attachmentPath = mode === 'attachmentFolder'
-      ? await this.app.fileManager.getAvailablePathForAttachment(`${baseName}.pdf`)
-      : '';
-    await writePdf(this.app, bytes, mode, {
-      baseName, noteDir, customFolder: normalizePath(this.settings.outputFolder || ''), attachmentPath, isMobile: Platform.isMobile,
-    });
+  /** The configured output target. */
+  outputMode(): OutputMode {
+    return (this.settings.outputMode || 'nextToNote') as OutputMode;
   }
 
-  async exportViaPdf(model: LetterModelResolved): Promise<void> {
-    await this.savePdf(model, await this.buildPdfBytes(model));
+  private outputOptions(model: LetterFields, attachmentPath: string): WritePdfOptions {
+    return {
+      baseName: this.letterFilename(model),
+      noteDir: model.sourceFile && model.sourceFile.parent ? model.sourceFile.parent.path : '',
+      customFolder: normalizePath(this.settings.outputFolder || ''), attachmentPath, isMobile: Platform.isMobile,
+    };
+  }
+
+  /** The path an export of this letter would write, without writing and without creating a folder. `null` when it cannot be said:
+   *  the target is the share sheet, or the attachment path is not to be had without Obsidian creating the folder. */
+  async plannedPdfPath(model: LetterFields): Promise<string | null> {
+    const mode = this.outputMode();
+    let attachmentPath = '';
+    if (mode === 'attachmentFolder') {
+      const peeked = await peekAttachmentPath(this.app, `${this.letterFilename(model)}.pdf`, model.sourcePath);
+      if (peeked === null) return null;
+      attachmentPath = peeked;
+    }
+    return planPdfPath(this.app, mode, this.outputOptions(model, attachmentPath));
+  }
+
+  /** Hands finished PDF bytes to the configured output target (and, on mobile, to the share sheet). */
+  async savePdf(model: LetterFields, bytes: Uint8Array): Promise<WritePdfResult> {
+    const mode = this.outputMode();
+    const attachmentPath = mode === 'attachmentFolder'
+      ? await this.app.fileManager.getAvailablePathForAttachment(`${this.letterFilename(model)}.pdf`, model.sourcePath)
+      : '';
+    return writePdf(this.app, bytes, mode, this.outputOptions(model, attachmentPath));
+  }
+
+  /** Is there a browser PDF on this device (the way "Export letter as PDF" takes first)? */
+  browserPdfAvailable(): boolean {
+    return Platform.isDesktopApp && isDesktopPrintAvailable();
+  }
+
+  /** Resolves, draws and saves the letter of one note: what both export commands and both export actions at the CLI run. */
+  async exportNote(file: TFile, way: ExportWay): Promise<LetterExport> {
+    const m = await this.resolveNote(file);
+    const report = { simplified: 0 };
+    let engine: PdfEngine = 'vector';
+    let browserFailure: string | null = null;
+    const vector = (): Promise<Uint8Array> => this.buildPdfBytes(m, report);
+    const chromium = async (): Promise<Uint8Array> => {
+      try {
+        const bytes = await this.buildChromiumPdfBytes(m);
+        engine = 'browser';
+        return bytes;
+      } catch (e) {
+        browserFailure = errorMessage(e);
+        throw e;
+      }
+    };
+    const bytes = way === 'vector' ? await vector() : await renderPdfBytes({ chromium: this.browserPdfAvailable() ? chromium : null, vector });
+    const saved = await this.savePdf(m, bytes);
+    return {
+      saved, engine, browserFailure,
+      recipientMissing: m.recipient.length === 0,
+      logoMissing: this.settings.showLogo && (this.settings.logoPath || '').trim() !== '' && m.logo === '',
+      simplified: report.simplified,
+    };
   }
 
   /** The letter as the print dialog would draw it, printed to PDF by the Kit print module (desktop only). */
@@ -506,20 +590,14 @@ export class LetterheadApp {
      Kit print module (no dialog, Custom CSS applies), mobile builds the vector PDF; if the print
      module fails the vector PDF takes over with a notice. */
   async exportLetter(): Promise<void> {
-    const m = await this.resolveLetter();
-    if (!m) return;
-    const bytes = await renderPdfBytes({
-      chromium: Platform.isDesktopApp && isDesktopPrintAvailable() ? () => this.buildChromiumPdfBytes(m) : null,
-      vector: () => this.buildPdfBytes(m),
-    });
-    await this.savePdf(m, bytes);
+    const file = this.activeNote();
+    if (file) await this.exportNote(file, 'auto');
   }
 
   /* Explicit vector PDF — both platforms, fixed DIN layout (Custom CSS only as --bk-* values). */
   async exportLetterPdf(): Promise<void> {
-    const m = await this.resolveLetter();
-    if (!m) return;
-    await this.exportViaPdf(m);
+    const file = this.activeNote();
+    if (file) await this.exportNote(file, 'vector');
   }
 
   /* Paper printing: the OS print dialog (desktop only; guarded in the command's checkCallback). */

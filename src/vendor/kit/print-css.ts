@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/pure/print-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/pure/print-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Druck-CSS für den Desktop-PDF-Export einer gerenderten Obsidian-Notiz.
  *
