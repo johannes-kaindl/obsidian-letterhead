@@ -95,6 +95,48 @@ Then: Obsidian → Settings → Community plugins → reload → enable **Letter
 
 The note body below the frontmatter is the letter text and is rendered as Markdown.
 
+## Command line
+
+Letterhead adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>` against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The exit code of the command line is 0 also when a call fails: an error is a line starting with `Error: ` on standard output, and with `format=json` an answer with `"ok": false`.
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `letterhead:status` | | Lists the commands and the settings that decide what an export does; of the sender profile only whether there is one |
+| `letterhead:export` | exactly one of `path=`, `file=`; `dry-run` | Writes the letter of that note as a PDF, like **Export letter as PDF**: browser engine on the desktop, the vector engine if that fails; the answer names the engine |
+| `letterhead:export-vector` | exactly one of `path=`, `file=`; `dry-run` | The same with the vector engine and its fixed DIN layout |
+| `letterhead:insert-frontmatter` | exactly one of `path=`, `file=`; `dry-run` | Adds the letter fields the note does not have yet to its frontmatter |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. The commands never act on the active note by themselves. `dry-run` writes nothing and names the file or the fields the real call would write. Add `format=json` for scripts.
+
+```text
+$ obsidian letterhead:export-vector path=letters/First.md dry-run
+(dry run, nothing written) Would export letters/First.md to letters/2026-03-05 Sample Company.pdf with the vector engine.
+```
+
+With that PDF already there, an export takes the next number and replaces nothing (answers shortened to the fields that carry the result):
+
+```text
+$ obsidian letterhead:export path=letters/First.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"created","paths":["letters/2026-03-05 Sample Company 2.pdf"]},"data":{"engine":"browser","recipient_missing":false, …}, …}
+
+$ obsidian letterhead:export path=letters/First.md format=json
+{"ok":true,"effect":"created","paths":["letters/2026-03-05 Sample Company 2.pdf"],"data":{"engine":"browser","destination":"beside-note", …}, …}
+
+$ obsidian letterhead:insert-frontmatter path=drafts/Draft.md format=json
+{"ok":true,"effect":"changed","paths":["drafts/Draft.md"],"data":{"added":["empfaenger","betreff","anrede", …]}, …}
+```
+
+An export is refused, and nothing is written, while the output target is **Do not save, share directly**:
+
+```text
+$ obsidian letterhead:export path=letters/First.md dry-run format=json
+{"ok":false,"error":{"code":"refused","message":"the output target is \"Do not save, share directly\", which opens a dialog of the system","hint":"Change \"Output target\" in the settings of the plugin to a place in the vault."}, …}
+```
+
+- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads `https` images the letter text contains. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
+- **`insert-frontmatter` writes the whole frontmatter block anew** (that is Obsidian's own frontmatter writer): the values stay, a YAML comment in the block is lost. A block that is not valid YAML is refused and left as it is.
+- **Duration:** the sample letters, also one with a local image, took about a second. Long letters and letters with remote images have not been measured from the command line.
+
 ## Configuration
 
 Everything is configured in **Settings → Letterhead**; nothing requires CSS. The essentials:

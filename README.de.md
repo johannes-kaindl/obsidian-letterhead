@@ -94,6 +94,48 @@ Dann: Obsidian → Einstellungen → Community-Plugins → neu laden → **Lette
 
 Der Notiztext unter dem Frontmatter ist der Brieftext und wird als Markdown gerendert.
 
+## Kommandozeile
+
+Letterhead ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>` gegen die laufende Desktop-App, die Antworten sind englisch. In einem Vault, der nicht der Standard-Vault ist, steht `vault=<name>` **vor** dem Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile mit `Error: ` am Anfang auf der Standardausgabe, mit `format=json` eine Antwort mit `"ok": false`.
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `letterhead:status` | | Nennt die Befehle und die Einstellungen, die über einen Export entscheiden; vom Absender-Profil nur, ob es eines gibt |
+| `letterhead:export` | genau eines von `path=`, `file=`; `dry-run` | Schreibt den Brief dieser Notiz als PDF wie **Brief als PDF exportieren**: am Desktop mit der Browser-Engine, scheitert sie, mit der Vektor-Engine; die Antwort nennt die Engine |
+| `letterhead:export-vector` | genau eines von `path=`, `file=`; `dry-run` | Dasselbe mit der Vektor-Engine und ihrer festen DIN-Gestaltung |
+| `letterhead:insert-frontmatter` | genau eines von `path=`, `file=`; `dry-run` | Ergänzt im Frontmatter die Brief-Felder, die der Notiz noch fehlen |
+
+`path=` ist ein genauer Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. Die Befehle wirken nie von sich aus auf die aktive Notiz. `dry-run` schreibt nichts und nennt die Datei oder die Felder, die der echte Aufruf schreiben würde. Für Skripte `format=json` anhängen.
+
+```text
+$ obsidian letterhead:export-vector path=letters/First.md dry-run
+(dry run, nothing written) Would export letters/First.md to letters/2026-03-05 Sample Company.pdf with the vector engine.
+```
+
+Liegt diese PDF schon da, nimmt ein Export die nächste Nummer und ersetzt nichts (Antworten auf die tragenden Felder gekürzt):
+
+```text
+$ obsidian letterhead:export path=letters/First.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"created","paths":["letters/2026-03-05 Sample Company 2.pdf"]},"data":{"engine":"browser","recipient_missing":false, …}, …}
+
+$ obsidian letterhead:export path=letters/First.md format=json
+{"ok":true,"effect":"created","paths":["letters/2026-03-05 Sample Company 2.pdf"],"data":{"engine":"browser","destination":"beside-note", …}, …}
+
+$ obsidian letterhead:insert-frontmatter path=drafts/Draft.md format=json
+{"ok":true,"effect":"changed","paths":["drafts/Draft.md"],"data":{"added":["empfaenger","betreff","anrede", …]}, …}
+```
+
+Ein Export wird abgelehnt, und nichts wird geschrieben, solange das Ausgabeziel **Nicht speichern, direkt teilen** ist:
+
+```text
+$ obsidian letterhead:export path=letters/First.md dry-run format=json
+{"ok":false,"error":{"code":"refused","message":"the output target is \"Do not save, share directly\", which opens a dialog of the system","hint":"Change \"Output target\" in the settings of the plugin to a place in the vault."}, …}
+```
+
+- **Außer den Dateien in `paths`** legt ein Export die auf dem Weg zum Ziel fehlenden Ordner an (eigener Ordner, Anhangsordner), zeigt in der App dieselben Meldungen wie der Befehl und lädt `https`-Bilder, die der Brieftext enthält. Ein Probelauf legt nichts an, auch nicht den Anhangsordner; lässt sich der Pfad dort ausnahmsweise nicht nennen, ohne den Ordner anzulegen, wird der Probelauf abgelehnt und sagt das.
+- **`insert-frontmatter` schreibt den ganzen Frontmatter-Block neu** (das ist Obsidians eigener Frontmatter-Schreiber): Die Werte bleiben, ein YAML-Kommentar im Block geht verloren. Ein Block, der kein gültiges YAML ist, wird abgelehnt und bleibt, wie er ist.
+- **Dauer:** Die Beispielbriefe, auch einer mit lokalem Bild, brauchten rund eine Sekunde. Lange Briefe und Briefe mit entfernten Bildern sind von der Kommandozeile aus nicht gemessen.
+
 ## Konfiguration
 
 Alles wird unter **Einstellungen → Letterhead** eingestellt; CSS ist für nichts davon nötig. Das Wesentliche:

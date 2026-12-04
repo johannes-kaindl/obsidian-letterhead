@@ -22,7 +22,7 @@
  * **OS-Druckdialog**. Ein modaler Systemdialog blockiert jede weitere CDP-Kommunikation, der
  * Lauf hinge und niemand sähe warum. Der Haupt-/Ribbon-Befehl `letterhead:export-letter` ist
  * seit der Zusammenlegung der PDF-Wege dialogfrei (Kit-Druckmodul, Gruppe J) und wird gemessen.
- * Die Gruppen B–I fahren `letterhead:export-letter-pdf` (`exportViaPdf`), die Vektor-Engine,
+ * Die Gruppen B–I fahren `letterhead:export-letter-pdf` (`exportLetterPdf`), die Vektor-Engine,
  * deren Content-Streams der Treiber ohne PDF-Bibliothek liest. Der Druckdialog bleibt
  * Handarbeit und steht als übersprungener Punkt im Protokoll — eine stillschweigend
  * ausgelassene Prüfung liest sich hinterher wie eine grüne.

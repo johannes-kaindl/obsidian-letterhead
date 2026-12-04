@@ -478,7 +478,7 @@ export const PRINT_FRAME_CLASS = 'letterhead-print-frame';
    only caller.
 
    DESKTOP ONLY. On iOS an iframe print() targets the parent document — mobile
-   goes through exportViaPdf and must never reach doPrint. The single caller in
+   goes through exportNote and must never reach doPrint. The single caller in
    main.ts (printLetter, command print-letter) is gated on Platform.isDesktopApp; keep it that way (see .claude/rules/export-und-druck.md). */
 /* Cleanup of the print currently in flight. A second print must finish the
    first one properly instead of just dropping its frame: otherwise the second

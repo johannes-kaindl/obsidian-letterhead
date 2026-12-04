@@ -190,7 +190,7 @@ export function letterheadCliActions(app: LetterheadApp): CliAction[] {
       "Export one note (path= or file=) as a letter PDF with the vector engine and its fixed DIN layout, like the command \"Export letter as PDF (vector, fixed DIN layout)\"."),
     {
       name: "insert-frontmatter",
-      description: "Add the letter fields one note (path= or file=) does not have yet to its frontmatter, with the keys of the letter language of the settings; fields that are there keep their value. Obsidian writes the whole frontmatter block anew, so comments and the layout of the YAML in it may not survive.",
+      description: "Add the letter fields one note (path= or file=) does not have yet to its frontmatter, with the keys of the letter language of the settings; fields that are there keep their value. Obsidian writes the whole frontmatter block anew: the values stay, a YAML comment in the block is lost.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],
