@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.124.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -33,8 +33,8 @@ import { localDate } from '../../../kit/local-stamp';
 import { buildFilename, migrateFilenameTemplate, isoDate, type FilenameValues } from '../core/filename';
 import { dinGeometry, DEFAULT_SETTINGS, LETTER_LABELS, type LetterheadSettings } from '../core/model';
 import { missingLetterFields } from '../core/insert-fields';
-import { ALIASES, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
-import { buildFmIndex, getField } from '../../../kit/frontmatter-field';
+import { ALIASES, letterFmIndex, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
+import { getField } from '../../../kit/frontmatter-field';
 import { splitFrontmatter } from '../../../kit/frontmatter';
 import { withRenderedNote, RENDER_NOTE_TIMEOUT_MS, type RenderNoteFinding } from '../../../kit-obsidian/render-note';
 import { realClock } from '../../../kit-obsidian/clock';
@@ -300,8 +300,7 @@ export class LetterheadApp {
    *  file name of an export needs no more. */
   letterFields(file: TFile): LetterFields {
     const cache = this.app.metadataCache.getFileCache(file);
-    // The kit reads a dot in a key as a path; the frontmatter reference promises that `.` is ignored (`Your.ref` = `yourref`).
-    const idx = buildFmIndex(Object.fromEntries(Object.entries(cache?.frontmatter ?? {}).map(([k, v]) => [k.split('.').join(''), v])));
+    const idx = letterFmIndex(cache?.frontmatter ?? {});
     const s = this.settings;
 
     /* sender precedence: specific field > `absender:` list > settings profile */

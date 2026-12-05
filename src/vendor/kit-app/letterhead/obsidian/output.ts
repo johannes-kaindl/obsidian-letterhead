@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.124.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF output — hand the finished PDF bytes to the configured target.
  *

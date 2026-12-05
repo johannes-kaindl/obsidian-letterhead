@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.124.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, reiner Teil (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/core/desktop-print.ts`, `prepare.ts`, `frontmatter.ts`, `filename.ts`).
 //
 // Was hier steht, gilt für jeden Exporter, der eine Notiz als PDF druckt: die zwei Profile des Desktop-Wegs (Papier, wie in Obsidian), das CSS nach dem gesammelten Theme-CSS (Rücksetzung, Profil, Pfeilsymbol,

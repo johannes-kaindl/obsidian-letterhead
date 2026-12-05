@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.124.0, src/apps/letterhead/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Frontmatter field resolution (German-first, with aliases)
  *
@@ -6,6 +6,7 @@
  *  escaping come from code-kit (`frontmatter-field`, `html-escape`).
  * ------------------------------------------------------------------ */
 
+import { buildFmIndex, type FmIndex } from '../../../kit/frontmatter-field';
 import { escapeHtmlText } from '../../../kit/html-escape';
 
 export function normSprache(v: unknown): string | null {
@@ -63,6 +64,12 @@ export const ALIASES = {
   sEmail:      ['absender_email', 'absenderemail'],
   sWeb:        ['absender_web', 'absenderweb', 'website']
 } satisfies Record<string, string[]>;
+
+/** The index the letter reads its fields from, and the insert command asks what the note already carries. The kit reads a dot in
+ *  a key as a path; the frontmatter reference promises that `.` is ignored (`Your.ref` = `yourref`). */
+export function letterFmIndex(fm: Readonly<Record<string, unknown>>): FmIndex {
+  return buildFmIndex(Object.fromEntries(Object.entries(fm).map(([k, v]) => [k.split('.').join(''), v])));
+}
 
 /** Setting and frontmatter VALUES are compared without case and separators ("de-DE" = "dede"). Keys are the kit's job
  *  (code-kit `frontmatter-field`: `buildFmIndex`, `getField`). */

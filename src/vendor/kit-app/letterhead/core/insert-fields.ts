@@ -1,13 +1,16 @@
-// vendored from obsidian-kit@0.124.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  The fields "Insert letter frontmatter into note" adds: only those the
- *  note does not carry yet under any of the spellings listed here, with
- *  the keys of the letter language. Pure: the palette command, the CLI and
- *  its dry run plan with this one function, only the writing differs.
+ *  note does not carry yet, with the keys of the letter language. A key
+ *  counts as carried when the export would read it as that field (same
+ *  index, same aliases), also when its value is empty: a second key would
+ *  win over the written one. Pure: the palette command, the CLI and its dry
+ *  run plan with this one function, only the writing differs.
  * ------------------------------------------------------------------ */
 
+import { normFieldKey } from '../../../kit/frontmatter-field';
 import { LETTER_LABELS, type LetterheadSettings } from './model';
-import { normSprache } from './frontmatter';
+import { ALIASES, letterFmIndex, normSprache } from './frontmatter';
 
 export type LetterField = [key: string, value: unknown];
 
@@ -26,20 +29,22 @@ export function missingLetterFields(
         stil: 'stil', infozeile: 'infozeile', sprache: 'sprache' };
   const labels = (LETTER_LABELS as Record<string, typeof LETTER_LABELS.de>)[lang] || LETTER_LABELS.de;
   const missing: LetterField[] = [];
-  const add = (key: string, value: unknown, ...spellings: string[]): void => {
-    if (!spellings.some((k) => fm[k] !== undefined)) missing.push([key, value]);
+  const idx = letterFmIndex(fm);
+  const add = (key: string, value: unknown, spellings: readonly string[]): void => {
+    if (!spellings.some((k) => idx[normFieldKey(k)] !== undefined)) missing.push([key, value]);
   };
-  add(K.recipient, ['', '', '', ''], 'empfaenger', 'empfänger', 'recipient', 'an', 'to', 'adresse', 'anschrift');
-  add(K.betreff, '', 'betreff', 'subject', 're');
-  add(K.anrede, labels.salutation, 'anrede', 'salutation');
-  add(K.ort, '', 'ort', 'place', 'stadt', 'city');
-  add(K.datum, today, 'datum', 'date');
-  add(K.anlagen, [], 'anlagen', 'anlage', 'attachments', 'enclosures');
-  add(K.gruss, settings.defaultGruss || labels.closing, 'gruss', 'gruß', 'grussformel', 'closing', 'signoff');
-  add(K.unterschrift, (settings.sender && settings.sender.name) || '', 'unterschrift', 'signatur', 'signature', 'gezeichnet');
-  add(K.stil, '', 'stil', 'style', 'design', 'variante');
-  add(K.infozeile, '', 'infozeile', 'layout');
-  add(K.sprache, lang, 'sprache', 'language', 'lang', 'briefsprache');
-  for (let i = 1; i <= 4; i++) add('info_' + i, '', 'info_' + i, 'info' + i, 'infoblock_' + i, 'info_block_' + i);
+  add(K.recipient, ['', '', '', ''], ALIASES.recipient);
+  add(K.betreff, '', ALIASES.betreff);
+  add(K.anrede, labels.salutation, ALIASES.anrede);
+  add(K.ort, '', ALIASES.ort);
+  add(K.datum, today, ALIASES.datum);
+  add(K.anlagen, [], ALIASES.anlagen);
+  add(K.gruss, settings.defaultGruss || labels.closing, ALIASES.gruss);
+  add(K.unterschrift, (settings.sender && settings.sender.name) || '', ALIASES.unterschrift);
+  add(K.stil, '', ALIASES.stil);
+  add(K.infozeile, '', ALIASES.infozeile);
+  add(K.sprache, lang, ALIASES.sprache);
+  // `infoblock_<n>` also counts, although the export reads `info_<n>` only: a note that has it gets no second row.
+  for (let i = 1; i <= 4; i++) add('info_' + i, '', ['info_' + i, 'infoblock_' + i]);
   return missing;
 }

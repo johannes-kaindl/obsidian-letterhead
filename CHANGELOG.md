@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - The field reference in the settings keeps the same inner spacing as the rows around it.
 - Letterhead’s code now lives in the shared library the author’s plugins are built from; the plugin itself only starts it. Export, preview and settings behave as before.
+- The plugin is built with obsidian-kit 0.131.0 and code-kit 0.109.0.
+
+### Fixed
+
+- **“Insert letter frontmatter” no longer adds a second key for a field the note already has.** A field now counts as present when the export would read it, whatever the spelling (`Betreff`, `Subject`, `Your.ref`), also when its value is empty. Before, a second, empty key could be added and win over the written one.
 
 ## [1.14.0] — 2026-12-02
 

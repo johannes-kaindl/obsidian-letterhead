@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.124.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
  *  active note, which the commands of the app work on, is no target here. */
 import type { Plugin, TFile } from "obsidian";
-import { registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
+import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { errorMessage } from "../../../kit/error-message";
 import { normInfozeile, normSprache, normStil } from "../core/frontmatter";
@@ -48,13 +48,6 @@ export function letterheadCliState(app: LetterheadApp): Record<string, unknown> 
   };
 }
 
-function targetNote(call: CliCall): TFile {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one note", "Give path= or file=.");
-  const file = call.target.file;
-  if (file.extension !== "md") throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
-  return file;
-}
-
 const shareRefusal = (): CliActionError => new CliActionError(
   "refused",
   'the output target is "Do not save, share directly", which opens a dialog of the system',
@@ -64,7 +57,7 @@ const shareRefusal = (): CliActionError => new CliActionError(
 /** Everything both halves of an export check before anything else: the output target, the note, whether its properties are known. */
 function exportable(app: LetterheadApp, call: CliCall): { file: TFile; fields: LetterFields } {
   if (app.outputMode() === "share") throw shareRefusal();
-  const file = targetNote(call);
+  const file = cliTargetNote(call);
   // Without the metadata of the note the letter would come out with empty fields and still count as done.
   if (app.app.metadataCache.getFileCache(file) === null) {
     throw new CliActionError("refused", `Obsidian has not read the properties of ${file.path} yet`, "Try again in a moment.");
@@ -151,12 +144,12 @@ function insertOutcome(path: string, added: string[], preview: boolean): CliOutc
 }
 
 async function previewInsert(app: LetterheadApp, call: CliCall): Promise<CliOutcome> {
-  const file = targetNote(call);
+  const file = cliTargetNote(call);
   return insertOutcome(file.path, await plannedFields(app, file), true);
 }
 
 async function runInsert(app: LetterheadApp, call: CliCall): Promise<CliOutcome> {
-  const file = targetNote(call);
+  const file = cliTargetNote(call);
   // Nothing to add: the file is not handed to Obsidian at all, so its block stays byte for byte.
   if ((await plannedFields(app, file)).length === 0) return insertOutcome(file.path, [], false);
   return insertOutcome(file.path, await app.addLetterFields(file), false);
