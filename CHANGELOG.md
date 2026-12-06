@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.15.0] — 2026-12-06
+
 ### Added
 - Commands at Obsidian’s command line interface: `letterhead:status`, `letterhead:export`, `letterhead:export-vector` and `letterhead:insert-frontmatter`, each of the writing ones with a dry run and a note named by `path=` or `file=` (see “Command line” in the README).
 
