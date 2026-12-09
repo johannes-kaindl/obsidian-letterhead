@@ -24,14 +24,15 @@
   "author": "Johannes Kaindl",
   "license": "AGPL-3.0-or-later",
   "devDependencies": {
-    "@types/node": "^20",
-    "esbuild": "^0.20.0",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.6.0",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^21.0.4",
     "obsidian": "latest",
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.64.0",
-    "vitest": "^1.6.0"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   }
 }
