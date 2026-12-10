@@ -148,6 +148,8 @@ Alles wird unter **Einstellungen → Letterhead** eingestellt; CSS ist für nich
 | **Typografie & Sprache** | Schrift- und Schriftgrößen-Override, Datums-Locale, **Briefsprache** (deutsche oder englische gedruckte Bezeichnungen — unabhängig von der Oberflächensprache), Standard-Grußformel. |
 | **Erweitert** | Ausgabeziel, Dateinamen-Schema, eigenes CSS. |
 
+**Farbthemes.** Unter *Darstellung* übernimmt **Theme** die Textfarben und die Textschrift aus einem installierten Obsidian-Theme, dem aktiven oder einer `.css`-Datei in deinem **Themen-Ordner**; Standard ist der Briefstil selbst. Eine Notiz überschreibt das mit der Eigenschaft `letter-theme` (oder `theme`). Das **Druckprofil** bereitet die Farben für Papier auf (Standard: *Farbdruck, tintensparend*; auch *Schwarz-Weiß-Druck* oder *Wie am Bildschirm*). Vollständig gelesen wird nur das aktive Obsidian-Theme in seinem laufenden hellen oder dunklen Modus; andere Themes und Theme-Dateien liefern nur die Werte, die wörtlich darin stehen. Das Vektor-PDF übernimmt die Farben, nicht die Schrift.
+
 Zwei Einstellungen entscheiden, wo die PDF landet und wie sie heißt:
 
 - **Ausgabeziel** — wohin die exportierte PDF geschrieben wird: **neben die Notiz**, in **Obsidians Anhang-Ordner**, in einen **eigenen Ordner** oder gar nicht speichern und **direkt teilen**. Eine vorhandene Datei wird nie überschrieben, sondern bekommt die nächste freie Nummer (`Name 2.pdf`). Gilt für beide PDF-Exporte, nicht für den Druckdialog.

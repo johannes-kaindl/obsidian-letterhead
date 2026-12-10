@@ -149,6 +149,8 @@ Everything is configured in **Settings → Letterhead**; nothing requires CSS. T
 | **Typography & language** | Font and font size overrides, date locale, **letter language** (German or English printed labels — separate from the plugin's UI language), default closing. |
 | **Advanced** | Output target, filename scheme, custom CSS. |
 
+**Color themes.** Under *Appearance*, **Theme** can take the text colors and the text font from an installed Obsidian theme, the active one, or a `.css` file in your **Themes folder**; the default is the letter style itself. A note overrides it with the property `letter-theme` (or `theme`). The **Print profile** prepares the colors for paper (default: *Print in color, saving ink*; also *Print in black and white* or *Like on screen*). Only the active Obsidian theme is read completely, in its current light or dark mode; other themes and theme files give only the values written literally in them. The vector PDF takes the colors, not the font.
+
 Two settings decide where your PDF ends up and what it is called:
 
 - **Output target** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved at all and **shared directly**. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
