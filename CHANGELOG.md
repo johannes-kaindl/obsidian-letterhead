@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.16.0] — 2026-12-10
+
 ### Added
 - **Color themes for letters.** New settings under *Appearance*: *Theme* (the letter style as before, which stays the default, an installed Obsidian theme, the active one, or one of your own `.css` files), *Themes folder* and *Print profile* (like on screen, color saving ink, which is the default, or black and white). A note chooses its own theme with the property `letter-theme` or `theme`. A letter takes the text colors and the text font from a theme; the vector PDF takes the colors only. Not measured on iPhone, iPad, Windows or Linux.
 
