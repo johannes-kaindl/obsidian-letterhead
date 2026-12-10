@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Configurable filename scheme for exported / printed letters.
  *  Pure: no obsidian import (check:pure).
@@ -22,7 +22,7 @@
  *  code-kit 0.23.0, bit-identical to the inline `clip` they replaced.
  * ------------------------------------------------------------------ */
 
-import { buildFilename as fillTemplate, clipText, sanitizeFilename } from '../../../kit/filename-template';
+import { buildFilename as fillTemplate, clipText, sanitizeFilename, type FilenameOptions } from '../../../kit/filename-template';
 import { localDate } from '../../../kit/local-stamp';
 
 /** Kit-side sanitizer, re-exported so callers and tests keep one import. Its
@@ -35,14 +35,20 @@ const FIELD_MAX = 48;
 /** Overall cap; the folder path still has to fit under the 255-byte limit. */
 const TOTAL_MAX = 120;
 
-export const DEFAULT_FILENAME_TEMPLATE = '{datum} {empfaenger}';
+export const DEFAULT_FILENAME_TEMPLATE = '{date} {recipient}';
 /** What existing installs keep, so their filenames stay bit-identical (spec A3). */
-export const LEGACY_FILENAME_TEMPLATE = '{notiz}';
+export const LEGACY_FILENAME_TEMPLATE = '{note}';
 
 /** The list the settings UI renders. Exported so the help text is generated
  *  from the same source that substitutes — yijing's hand-maintained list had
  *  drifted from its map. */
-export const PLACEHOLDERS = ['notiz', 'datum', 'datum_lang', 'empfaenger', 'betreff', 'unserzeichen'] as const;
+export const PLACEHOLDERS = ['note', 'date', 'date_long', 'recipient', 'subject', 'reference'] as const;
+
+/** The German names the placeholders had up to 1.14.x (Welle 43, settings alignment: one set of names for the filename scheme in every plugin). A stored scheme like `{datum} {empfaenger}`
+ *  keeps rendering exactly as before; nothing is rewritten when it loads. */
+export const PLACEHOLDER_ALIASES: Readonly<Record<string, string>> = {
+  notiz: 'note', datum: 'date', datum_lang: 'date_long', empfaenger: 'recipient', betreff: 'subject', unserzeichen: 'reference',
+};
 
 /** Raw frontmatter date → `YYYY-MM-DD`, or '' if it is not a date.
  *
@@ -101,20 +107,21 @@ export function buildFilename(template: string, v: FilenameValues): string {
      used to guard this is gone — the guard sits in the kit module now, one
      layer down, for all three plugins that share it. */
   const subs: Record<string, string> = {
-    notiz: v.notiz,
-    datum: v.datum,
-    datum_lang: v.datum_lang,
+    note: v.notiz,
+    date: v.datum,
+    date_long: v.datum_lang,
     // Field cap acts BEFORE substitution, which is why it cannot live in the kit.
-    empfaenger: clipText(v.empfaenger, FIELD_MAX),
-    betreff: clipText(v.betreff, FIELD_MAX),
-    unserzeichen: v.unserzeichen,
+    recipient: clipText(v.empfaenger, FIELD_MAX),
+    subject: clipText(v.betreff, FIELD_MAX),
+    reference: v.unserzeichen,
   };
-
-  // Fallback chain — never return a nameless export; `lastResort` is what keeps
-  // the kit from returning '' here.
-  return fillTemplate(template, subs, {
-    fallbacks: [LEGACY_FILENAME_TEMPLATE],
-    lastResort: 'Brief',
-    maxLength: TOTAL_MAX,
-  });
+  return fillTemplate(template, subs, FILENAME_OPTIONS);
 }
+
+/** The options of the export AND of the preview in the settings row: one object, or the preview shows something else than is written. Fallback chain: never a nameless export, `lastResort` keeps the kit from returning ''. */
+export const FILENAME_OPTIONS: FilenameOptions = {
+  aliases: PLACEHOLDER_ALIASES,
+  fallbacks: [LEGACY_FILENAME_TEMPLATE],
+  lastResort: 'Brief',
+  maxLength: TOTAL_MAX,
+};

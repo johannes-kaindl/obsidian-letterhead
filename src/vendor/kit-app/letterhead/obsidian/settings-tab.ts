@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -25,17 +25,24 @@
  *  (check:pure only restricts src/core and src/vendor).
  * ------------------------------------------------------------------ */
 
-import { App, Notice, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from 'obsidian';
 import { t, getLang } from '../strings';
 import {
-  DEFAULT_SETTINGS, STILE, LETTER_LABELS,
+  STILE, LETTER_LABELS,
   type LetterheadSettings, type SenderSettings,
 } from '../core/model';
-import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE } from '../core/filename';
+import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE, FILENAME_OPTIONS } from '../core/filename';
 import { normStil, normSprache } from '../core/frontmatter';
 import { PRESET_STYLESHEET } from './html-engine';
 import { confirmAction } from '../../../kit-obsidian/confirm';
-import { helpSettingDefinitionFor } from '../../../kit-obsidian/help-setting';
+import { filenameTemplateSettingDefinition } from '../../../kit-obsidian/filename-template-setting';
+import { outputDestinationSettingDefinitions } from '../../../kit-obsidian/output-destination-setting';
+import { settingsOverviewDefinitions, installSettingsOverviewRefresh, type SettingsArea } from '../../../kit-obsidian/settings-overview';
+import { refreshSettingsTab } from '../../../kit-obsidian/settings_walker';
+import { exportThemeSettingStrings } from '../../../kit-obsidian/theme-export';
+import { normalizePrintProfile, printSizeSettingDefinition, resolveThemeSettingStrings, themeSettingDefinitions } from '../../../kit-obsidian/theme-settings';
+import type { ThemeSourceStore } from '../../../kit-obsidian/theme-source-store';
+import { LETTER_THEME_FRONTMATTER, letterThemeStore } from './theme';
 import { settingBodyHost } from '../../../kit-obsidian/setting-body-host';
 
 /** What the settings tab needs from the app (`LetterheadApp`); the local interface keeps the import one-way. */
@@ -48,18 +55,73 @@ export interface LetterheadSettingTabHost {
   insertFrontmatterTemplate(): void | Promise<void>;
 }
 
+/** Example values of the filename row: the preview of the scheme shows what an export would be called. Keys are the placeholders, values are short already (the export caps the free-text fields the same way). */
+const FILENAME_SAMPLE: Readonly<Record<(typeof PLACEHOLDERS)[number], string>> = {
+  note: 'First letter', date: '2026-03-05', date_long: '5.3.2026', recipient: 'Sample Company', subject: 'Offer 2026-0042', reference: 'JK-2026-07',
+};
+
 export class LetterheadSettingTab extends PluginSettingTab {
   host: LetterheadSettingTabHost;
 
   constructor(app: App, host: LetterheadSettingTabHost) {
     super(app, host.plugin);
     this.host = host;
+    installSettingsOverviewRefresh(this, () => this.areas());
   }
 
-  /** Single source of truth. Called fresh on every render/update, so the
-   *  dynamic placeholders/descriptions (style-dependent font defaults, the
-   *  language-dependent closing, the auto return address) are recomputed. */
-  getSettingDefinitions(): SettingDefinitionItem[] {
+  /** The theme list of the tab; it is read when the tab draws and at each export, never at start. */
+  private themes: ThemeSourceStore | null = null;
+
+  private get lang(): 'en' | 'de' { return getLang() === 'de' ? 'de' : 'en'; }
+
+  /** Theme, themes folder, print profile and custom CSS: the rows of the kit, the same in every export plugin. The CSS check of the kit warns under the field. */
+  private themeRows(): SettingDefinitionRender[] {
+    this.themes ??= letterThemeStore(this.app, () => this.host.settings);
+    const field = (key: 'letterTheme' | 'themesFolder' | 'customCss') => ({
+      value: () => this.host.settings[key],
+      onChange: async (value: string) => { this.host.settings[key] = key === 'customCss' ? value : value.trim(); await this.host.saveSettings(); },
+    });
+    const kit = exportThemeSettingStrings(this.lang);
+    return themeSettingDefinitions({
+      app: this.app, store: this.themes, ownKey: LETTER_THEME_FRONTMATTER,
+      theme: field('letterTheme'), folder: field('themesFolder'), customCss: field('customCss'),
+      print: {
+        value: () => normalizePrintProfile(this.host.settings.printProfile),
+        onChange: async (value) => { this.host.settings.printProfile = value; await this.host.saveSettings(); },
+      },
+      strings: {
+        ...kit,
+        themeDesc: `${resolveThemeSettingStrings({ lang: this.lang }).themeDesc} ${t('set_theme_letter')}`,
+        cssDesc: `${kit.cssDesc ?? ''} ${t('set_css_desc')}`.trim(),
+      },
+    });
+  }
+
+  /** The rows of the output target: the kit's two rows (target, custom folder) and the filename scheme with its preview. */
+  private storageRows(): SettingDefinitionRender[] {
+    const s = this.host.settings;
+    return [
+      ...outputDestinationSettingDefinitions({
+        app: this.app, lang: this.lang, fallback: 'besideNote', desc: t('set_output_desc'),
+        destination: { value: () => s.outputMode, onChange: async (value) => { s.outputMode = value; await this.host.saveSettings(); } },
+        folder: { value: () => s.outputFolder || '', onChange: async (value) => { s.outputFolder = value.trim(); await this.host.saveSettings(); } },
+        refresh: () => { refreshSettingsTab(this); },
+      }),
+      // Preview and export take the same options (FILENAME_OPTIONS), the stored scheme is never rewritten.
+      filenameTemplateSettingDefinition({
+        value: () => s.filenameTemplate,
+        onChange: async (value) => { s.filenameTemplate = value; await this.host.saveSettings(); },
+        sample: () => FILENAME_SAMPLE,
+        filename: FILENAME_OPTIONS, extension: '.pdf', placeholder: DEFAULT_FILENAME_TEMPLATE,
+        desc: t('set_filename_desc') + PLACEHOLDERS.map((p) => `{${p}}`).join(' '),
+        lang: this.lang,
+      }),
+    ];
+  }
+
+  /** The areas of the page (kit `settingsOverviewDefinitions`): the letter's own areas first, then Storage, Appearance, Connection (none here) and Advanced. Called fresh on every draw, so the
+   *  dynamic placeholders and descriptions (style-dependent font defaults, the language-dependent closing, the auto return address) are recomputed. */
+  private areas(): SettingsArea[] {
     const s = this.host.settings;
 
     const stilTokens = (STILE[(normStil(s.stil) || 'sachlich') as keyof typeof STILE] || STILE.sachlich).tokens;
@@ -77,26 +139,27 @@ export class LetterheadSettingTab extends PluginSettingTab {
     ];
 
     return [
-      // Help row (UI-STANDARD §8): first element; the repo name, not the plugin id.
-      helpSettingDefinitionFor({ repo: 'obsidian-letterhead', lang: getLang() }),
       {
-        type: 'group',
+        kind: 'fach', name: t('area_letter'), desc: t('area_letter_desc'),
         items: [
           { name: t('set_layout'), desc: t('set_layout_desc'),
-            control: { type: 'dropdown', key: 'theme', options: { din5008: t('opt_layout_din'), modern: t('opt_layout_modern') } } },
+            control: { type: 'dropdown', key: 'layout', options: { din5008: t('opt_layout_din'), modern: t('opt_layout_modern') } } },
           { name: t('set_style'), desc: t('set_style_desc'),
             control: { type: 'dropdown', key: 'stil', options: { sachlich: t('opt_style_a'), klassisch: t('opt_style_b'), technisch: t('opt_style_c') } } },
           { name: t('set_infoline'), desc: t('set_infoline_desc'),
             control: { type: 'dropdown', key: 'infozeile', options: { vollstaendig: t('opt_info_full'), nurdatum: t('opt_info_date') } } },
           { name: t('set_dinform'), desc: t('set_dinform_desc'),
             control: { type: 'dropdown', key: 'dinForm', options: { A: t('opt_dinform_a'), B: t('opt_dinform_b') } } },
+          { name: t('set_letterlang'), desc: t('set_letterlang_desc'),
+            control: { type: 'dropdown', key: 'briefSprache', options: { de: t('opt_lang_de'), en: t('opt_lang_en') } } },
+          { name: t('set_closing'), desc: t('set_closing_desc'), control: { type: 'text', key: 'defaultGruss', placeholder: letterLabels.closing } },
         ],
       },
       {
-        type: 'group',
-        heading: t('head_sender'),
+        kind: 'fach', name: t('head_sender'), desc: t('area_sender_desc'),
+        displayValue: () => s.sender.name,
         items: [
-          ...senderFields.map(([name, key, ph]) => ({
+          ...senderFields.map(([name, key, ph]): SettingDefinitionItem => ({
             name, control: { type: 'text' as const, key: `sender.${key}`, placeholder: ph },
           })),
           { name: t('set_return'), desc: t('set_return_desc'),
@@ -104,8 +167,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
         ],
       },
       {
-        type: 'group',
-        heading: t('head_elements'),
+        kind: 'fach', name: t('head_elements'), desc: t('area_elements_desc'),
         items: [
           { name: t('set_fold'), desc: t('set_fold_desc'), control: { type: 'toggle', key: 'showFoldMarks' } },
           { name: t('set_hole'), desc: t('set_hole_desc'), control: { type: 'toggle', key: 'showHoleMark' } },
@@ -116,53 +178,44 @@ export class LetterheadSettingTab extends PluginSettingTab {
         ],
       },
       {
-        type: 'group',
-        heading: t('head_typo'),
-        items: [
-          { name: t('set_font'), desc: t('set_font_desc'), control: { type: 'text', key: 'fontFamily', placeholder: stilTokens.fontFamily } },
-          { name: t('set_fontsize'), desc: t('set_fontsize_desc'), control: { type: 'text', key: 'fontSizePt', placeholder: String(stilTokens.fontSizePt) } },
-          { name: t('set_locale'), desc: t('set_locale_desc'), control: { type: 'text', key: 'locale' } },
-          { name: t('set_letterlang'), desc: t('set_letterlang_desc'),
-            control: { type: 'dropdown', key: 'briefSprache', options: { de: t('opt_lang_de'), en: t('opt_lang_en') } } },
-          { name: t('set_closing'), desc: t('set_closing_desc'), control: { type: 'text', key: 'defaultGruss', placeholder: letterLabels.closing } },
-        ],
-      },
-      {
-        type: 'group',
-        heading: t('head_fm'),
+        kind: 'fach', name: t('head_fm'), desc: t('area_fm_desc'),
         items: [
           { name: t('set_insertfm'), desc: t('set_insertfm_desc'),
             render: (setting) => { setting.addButton((b) => b.setButtonText(t('btn_insertfm')).setCta().onClick(() => this.host.insertFrontmatterTemplate())); } },
           { name: '', render: (setting) => this.renderFmTable(setting) },
         ],
       },
+      { kind: 'storage', items: this.storageRows() },
       {
-        type: 'group',
-        heading: t('head_advanced'),
+        kind: 'appearance',
         items: [
-          { name: t('set_output'), desc: t('set_output_desc'),
-            control: { type: 'dropdown', key: 'outputMode', options: {
-              nextToNote: t('opt_out_note'), attachmentFolder: t('opt_out_attach'),
-              customFolder: t('opt_out_custom'), share: t('opt_out_share'),
-            } } },
-          // Only shown where it does something — a field inert in 3 of 4 modes
-          // but always visible is a trap (spec: deliberately unlike paperize).
-          { name: t('set_outfolder'), desc: t('set_outfolder_desc'),
-            visible: () => s.outputMode === 'customFolder',
-            control: { type: 'folder', key: 'outputFolder', placeholder: t('ph_outfolder') } },
-          // The placeholder list is generated from PLACEHOLDERS rather than
-          // written into the description string (yijing-oracle's hand-kept list
-          // had drifted from the values it actually substitutes).
-          { name: t('set_filename'), desc: t('set_filename_desc') + PLACEHOLDERS.map((p) => `{${p}}`).join(' '),
-            control: { type: 'text', key: 'filenameTemplate', placeholder: DEFAULT_FILENAME_TEMPLATE } },
-          { name: t('set_css'), desc: t('set_css_desc'),
-            render: (setting) => { setting.addButton((b) => b.setButtonText(t('btn_preset')).onClick(async () => {
-              await this.resetPreset();
-            })); } },
-          { name: '', render: (setting) => this.renderCssTextArea(setting) },
+          ...this.themeRows(),
+          { name: t('set_css_reset'), desc: t('set_css_reset_desc'),
+            render: (setting) => { setting.addButton((b) => b.setButtonText(t('btn_preset')).onClick(async () => { await this.resetPreset(); })); } },
+          { name: t('set_font'), desc: t('set_font_desc'), control: { type: 'text', key: 'fontFamily', placeholder: stilTokens.fontFamily } },
+          // Without an own size the style's size applies (the letter has no theme size); the slider shows it and resets to it.
+          printSizeSettingDefinition({
+            value: () => this.host.settings.fontSizePt,
+            onChange: async (value) => { this.host.settings.fontSizePt = value ?? ''; await this.host.saveSettings(); },
+            themeSize: () => stilTokens.fontSizePt,
+            lang: this.lang,
+            desc: t('set_fontsize_desc'),
+            texts: { themeValue: t('set_fontsize_style'), reset: t('set_fontsize_reset') },
+          }),
+        ],
+      },
+      {
+        kind: 'advanced',
+        items: [
+          { name: t('set_locale'), desc: t('set_locale_desc'), control: { type: 'text', key: 'locale' } },
         ],
       },
     ];
+  }
+
+  /** Single source of truth for the page: the help row and the areas (kit overview). Called fresh on every render/update. */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return settingsOverviewDefinitions({ help: { repo: 'obsidian-letterhead' }, areas: this.areas(), lang: this.lang });
   }
 
   /** Reset the custom CSS to the commented preset — after a confirm, and only after the
@@ -215,23 +268,13 @@ export class LetterheadSettingTab extends PluginSettingTab {
     row('info', t('fm_info'));
   }
 
-  /** The custom-CSS editor — a nameless row whose control is a tall textarea. */
-  private renderCssTextArea(setting: Setting): void {
-    setting.addTextArea((x) => {
-      x.setValue(this.host.settings.customCss)
-        .onChange(async (v) => { this.host.settings.customCss = v; await this.host.saveSettings(); });
-      x.inputEl.rows = 12;
-      x.inputEl.addClass('briefkopf-css-input');
-    });
-  }
-
   /* --- value binding (overrides; framework default never used) ---- */
 
   getControlValue(key: string): unknown {
     const s = this.host.settings;
     if (key.startsWith('sender.')) return s.sender[key.slice(7) as keyof SenderSettings] || '';
     switch (key) {
-      case 'theme': return s.theme;
+      case 'layout': return s.layout;
       case 'stil': return s.stil;
       case 'infozeile': return s.infozeile;
       case 'dinForm': return s.dinForm;
@@ -244,15 +287,10 @@ export class LetterheadSettingTab extends PluginSettingTab {
       case 'logoPath': return s.logoPath;
       case 'showNameWithLogo': return s.showNameWithLogo;
       case 'fontFamily': return s.fontFamily || '';
-      // Display string: empty means "style default".
-      case 'fontSizePt': return s.fontSizePt === '' || s.fontSizePt == null ? '' : String(s.fontSizePt);
       case 'locale': return s.locale;
       // Coerce to a valid dropdown option, like the old normSprache() call.
       case 'briefSprache': return normSprache(s.briefSprache) || 'de';
       case 'defaultGruss': return s.defaultGruss;
-      case 'outputMode': return s.outputMode || DEFAULT_SETTINGS.outputMode;
-      case 'outputFolder': return s.outputFolder || '';
-      case 'filenameTemplate': return s.filenameTemplate;
       default: return undefined;
     }
   }
@@ -265,7 +303,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
       return;
     }
     switch (key) {
-      case 'theme': s.theme = String(value); break;
+      case 'layout': s.layout = String(value); break;
       case 'infozeile': s.infozeile = String(value); break;
       case 'dinForm': s.dinForm = String(value); break;
       case 'returnAddressLine': s.returnAddressLine = String(value); break;
@@ -280,20 +318,12 @@ export class LetterheadSettingTab extends PluginSettingTab {
       case 'logoPath': s.logoPath = String(value); break;
       case 'showNameWithLogo': s.showNameWithLogo = Boolean(value); break;
       case 'fontFamily': s.fontFamily = String(value).trim(); break;
-      case 'fontSizePt': {
-        const v = String(value); const n = Number(v);
-        s.fontSizePt = v.trim() === '' || !isFinite(n) || n <= 0 ? '' : n;
-        break;
-      }
       case 'locale': s.locale = String(value) || 'de-DE'; break;
       case 'defaultGruss': s.defaultGruss = String(value); break;
-      case 'outputFolder': s.outputFolder = String(value).trim(); break;
-      case 'filenameTemplate': s.filenameTemplate = String(value); break;
       // These change other rows' placeholders or a row's visibility, so the
       // tab must re-render after saving (old code called this.display()).
       case 'stil': s.stil = String(value); await this.host.saveSettings(); this.update(); return;
       case 'briefSprache': s.briefSprache = String(value); await this.host.saveSettings(); this.update(); return;
-      case 'outputMode': s.outputMode = String(value); await this.host.saveSettings(); this.update(); return;
       default: return;
     }
     await this.host.saveSettings();

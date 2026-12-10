@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings, styles ("Stile"), DIN geometry, and the letterhead ->
  *  kit-engine LayoutOptions bridge.
@@ -20,6 +20,7 @@ import { DEFAULT_OPTIONS, type LayoutOptions, type FontChoice } from '../../../k
 import { normStil, asText } from './frontmatter';
 import { DEFAULT_FILENAME_TEMPLATE } from './filename';
 import { isHexColor } from '../../../kit/css-color';
+import type { LetterThemeTokens } from './letter-theme';
 
 export { hexToRgb01 };
 
@@ -38,7 +39,8 @@ export interface SenderSettings {
 }
 
 export interface LetterheadSettings {
-  theme: string;
+  /** The LAYOUT of the letter ('din5008' | 'modern') — the colour theme is `letterTheme`. Called `theme` up to 1.14.x; `loadSettings` carries the old value over. */
+  layout: string;
   stil: string;
   infozeile: string;
   dinForm: string;
@@ -52,11 +54,18 @@ export interface LetterheadSettings {
   showNameWithLogo: boolean;
   fontFamily: string;
   fontSizePt: string | number;
+  /** Set once the old default of 11 pt has been cleared (see loadSettings); keeps 11 usable as an own value. */
+  fontSizeDefaultCleared?: boolean;
   locale: string;
   briefSprache: string;
   defaultGruss: string;
   printOffsetTopMm: number;
   customCss: string;
+  /** Theme source (Runde C): '' = the letter style as it is; otherwise a key of the theme store. */
+  letterTheme: string;
+  themesFolder: string;
+  /** 'screen' | 'color' | 'mono' — how theme colours are prepared for paper. */
+  printProfile: string;
   /** Filename scheme for exported/printed letters — see core/filename.ts. */
   filenameTemplate: string;
   /** Where an exported PDF goes — see obsidian/output.ts (OutputMode). */
@@ -66,7 +75,7 @@ export interface LetterheadSettings {
 }
 
 export const DEFAULT_SETTINGS: LetterheadSettings = {
-  theme: 'din5008',          // 'din5008' | 'modern'
+  layout: 'din5008',         // 'din5008' | 'modern'
   stil: 'sachlich',          // 'sachlich' | 'klassisch' | 'technisch'
   infozeile: 'vollstaendig', // 'vollstaendig' (Infoblock) | 'nurdatum' (Orts-/Datumszeile)
   dinForm: 'B',              // 'A' | 'B'  (letterhead 27mm vs 45mm)
@@ -92,6 +101,9 @@ export const DEFAULT_SETTINGS: LetterheadSettings = {
   defaultGruss: '',          // empty => language default ("Mit freundlichen Grüßen" / "Kind regards")
   printOffsetTopMm: 0,       // shifts the letter content down (fold marks stay paper-true)
   customCss: '',
+  letterTheme: '',           // empty => the letter style as before the theme source
+  themesFolder: '',
+  printProfile: 'color',
   // Legacy key, kept so stored configs (incl. the old 'print' value) still load.
   // No code branches on it: mobile export has been vector-PDF-only since 1.4.0.
   filenameTemplate: DEFAULT_FILENAME_TEMPLATE,  // existing installs migrate to '{notiz}' (spec A3)
@@ -249,8 +261,8 @@ export const STILE: Record<'sachlich' | 'klassisch' | 'technisch', StyleDef> = {
 /* ------------------------------------------------------------------ *
  *  Resolved tokens — ONE source for the HTML/CSS path and the vector-PDF path.
  *
- *  Precedence, lowest first: style defaults (STILE) < settings (font size)
- *  < `--bk-*` declarations in the Custom CSS field. The HTML path got the
+ *  Precedence, lowest first: style defaults (STILE) < theme (colours, text
+ *  font) < settings (font size) < `--bk-*` declarations in the Custom CSS field. The HTML path got the
  *  last step for free from the cascade; the PDF path never saw it, so the same
  *  theme gave a different letter on iOS. Both now start from this object.
  *
@@ -293,9 +305,11 @@ function parseCustomTokens(css: string): Map<string, string> {
   return out;
 }
 
-export function resolveTokens(stilKey: string | null | undefined, settings: LetterheadSettings): StyleTokens {
+export function resolveTokens(stilKey: string | null | undefined, settings: LetterheadSettings, theme: LetterThemeTokens = {}): StyleTokens {
   const base = (STILE[(normStil(stilKey) || 'sachlich') as keyof typeof STILE] || STILE.sachlich).tokens;
   const t: StyleTokens = { ...base, fontSizePt: Number(settings.fontSizePt) || base.fontSizePt };
+  if (theme.fontFamily !== undefined) t.fontFamily = `${theme.fontFamily}, ${base.fontFamily}`;
+  for (const key of ['colorText', 'colorMuted', 'colorRule', 'colorHairline'] as const) t[key] = theme[key] ?? t[key];
   const custom = parseCustomTokens(typeof settings.customCss === 'string' ? settings.customCss : '');
   const take = (name: string, ok: (v: string) => boolean, set: (v: string) => void) => {
     const v = custom.get(name);
@@ -404,6 +418,8 @@ export function styleFonts(stilKey: string | undefined): StyleFonts {
 
 export interface LetterModel {
   stil?: string;
+  /** What the chosen theme gives this letter (core/letter-theme.ts). */
+  themeTokens?: LetterThemeTokens;
   [key: string]: unknown;
 }
 
@@ -414,7 +430,7 @@ export function bodyLayoutOptions(
 ): LayoutOptions {
   const g = dinGeometry(settings.dinForm);
   const stilKey = (normStil(model.stil || settings.stil) || 'sachlich') as keyof typeof STILE;
-  const tokens = resolveTokens(stilKey, settings);
+  const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const sizePt = tokens.fontSizePt;
   const lineHeight = parseFloat(tokens.lineHeight) || DEFAULT_OPTIONS.fonts.lineHeight;
   const fontChoice: FontChoice =

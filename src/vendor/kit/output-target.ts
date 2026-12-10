@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/pure/output-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/pure/output-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ziel der Ausgabe, reiner Teil (Welle 36, h2b, Bestellung 13 der Design-Linie hypertext; gehoben aus epub-exporter@e6f3a42 `src/core/output-path.ts`, dort `resolveOutputPath` und `sanitizeBase`).
 //
 // Vier Ziele, die jeder Exporter kennt: `besideNote` (Ordner der Notiz), `attachmentFolder` (der Pfad, den Obsidians `getAvailablePathForAttachment` schon aufgelöst hat), `customFolder` (ein Ordner aus
@@ -13,6 +13,16 @@ import { joinVaultPath } from "./vault-path";
 export type OutputDestination = "besideNote" | "attachmentFolder" | "customFolder" | "share";
 
 export const OUTPUT_DESTINATIONS: readonly OutputDestination[] = ["besideNote", "attachmentFolder", "customFolder", "share"];
+
+/** Namen, unter denen Exporter ein Ziel früher gespeichert haben (paperize und letterhead `outputMode: "nextToNote"`; hypertext-exporter `destination: "beside-entry" | "folder"`, mit dem Ordner in `destinationFolder`). */
+const FORMER_DESTINATIONS: Readonly<Record<string, OutputDestination>> = { nextToNote: "besideNote", "beside-entry": "besideNote", folder: "customFolder" };
+
+/** Ein gespeicherter Wert als Ziel, alte Namen übernommen; `null`, wenn er keines ist. */
+export function normalizeOutputDestination(stored: unknown): OutputDestination | null {
+  if (typeof stored !== "string") return null;
+  if ((OUTPUT_DESTINATIONS as readonly string[]).includes(stored)) return stored as OutputDestination;
+  return Object.prototype.hasOwnProperty.call(FORMER_DESTINATIONS, stored) ? FORMER_DESTINATIONS[stored] ?? null : null;
+}
 
 export interface OutputPathInput {
   /** Der Ordner der Notiz (`vaultDirname(note.path)`), `""` für die Wurzel. */

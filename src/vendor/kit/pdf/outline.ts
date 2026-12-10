@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/pure/pdf/outline.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/pure/pdf/outline.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/outline.ts
 // Lesezeichen-Gliederung (PDF `/Outlines`) — Welle 40, kw40c Teil B. Rein, kein DOM.
 // Das Kit schreibt eine FERTIGE Gliederung (`PdfWriter.setOutline`, `renderPdf(…, { outline })`); wer sie zusammensetzt, entscheidet der Träger: ein Ordnerbaum als Buch (Kapitel = Ordner, Seiten darin),

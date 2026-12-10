@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -45,15 +45,20 @@ import { mmToPt, yTopMmToPt, pageSizePt } from '../../../kit/pdf/geometry';
 import type { Block, DrawOp } from '../../../kit/pdf';
 
 import { buildLetterHtml, buildCss, buildChromiumDoc, doPrint, LetterheadPreviewModal, PRESET_STYLESHEET } from './html-engine';
+import { readLetterTheme } from './theme';
+import { letterThemeTokens, type LetterThemeTokens } from '../core/letter-theme';
+import { normalizePrintProfile } from '../../../kit-obsidian/theme-settings';
+import { EXPORT_THEME_STRINGS_DE, EXPORT_THEME_STRINGS_EN, exportThemeProblemText, type ExportThemeProblem } from '../../../kit-obsidian/theme-export';
 import { renderPdfBytes } from './pdf-route';
 import { isDesktopPrintAvailable, printHtmlToPdf } from '../../../kit-obsidian/print-to-pdf';
 import { inlineImages } from '../../../kit-obsidian/inline-images';
 import { resolveLinkTarget } from '../../../kit-obsidian/resolve-link';
-import { planPdfPath, writePdf, type OutputMode, type WritePdfOptions, type WritePdfResult } from './output';
+import { modeOfDestination, planPdfPath, writePdf, type OutputMode, type WritePdfOptions, type WritePdfResult } from './output';
+import { readOutputTarget, type OutputTarget } from '../../../kit-obsidian/output-destination-setting';
 import { peekAttachmentPath } from '../../../kit-obsidian/attachment-path';
 import { errorMessage } from '../../../kit/error-message';
 import type { CliRegistration } from '../../../kit-obsidian/cli-actions';
-import { t } from '../strings';
+import { t, getLang } from '../strings';
 
 /* Width of the letter body (210 mm minus the 25 mm and 20 mm margins), in CSS pixels: diagrams are sized as they print. */
 const BODY_WIDTH_PX = 624;
@@ -105,10 +110,16 @@ type LetterModelResolved = {
   sourcePath: string;
   sourceFile: TFile | null;
   baseName: string;
+  /** What the theme of this letter gives it, its name (`null`: the letter style as it is) and what it could not give. */
+  themeTokens: LetterThemeTokens;
+  themeName: string | null;
+  themeProblems: ExportThemeProblem[];
+  /** The custom CSS of the settings as it applies to this letter: `''` when the CSS check found something it would load (the export leaves the whole sheet out, `themeProblems` says so). */
+  customCss: string;
 };
 
 /** What the frontmatter of a note and the settings say about its letter, before anything is read from the text or drawn. */
-export type LetterFields = Omit<LetterModelResolved, 'bodyMarkdown' | 'bodyHtml' | 'logo'>;
+export type LetterFields = Omit<LetterModelResolved, 'bodyMarkdown' | 'bodyHtml' | 'logo' | 'themeTokens' | 'themeName' | 'themeProblems' | 'customCss'>;
 
 /** `auto`: the way of the main export command (browser PDF where there is one, else the vector PDF); `vector`: the vector PDF. */
 export type ExportWay = 'auto' | 'vector';
@@ -126,6 +137,9 @@ export interface LetterExport {
   logoMissing: boolean;
   /** Blocks of the text the vector engine could only simplify. */
   simplified: number;
+  /** The theme the letter took values from; `null`: the letter style as it is. */
+  themeName: string | null;
+  themeProblems: ExportThemeProblem[];
 }
 
 /** Das Plugin ohne `main.ts`: Einstellungen, Rendern, Export-Wege. Die Befehle registriert `mountLetterhead` (`../index.ts`). */
@@ -193,6 +207,13 @@ export class LetterheadApp {
        Infozeile dropdown; font settings were always-on and now mean
        "override the style default" (old defaults => unset). */
     let migrated = false;
+    /* `theme` (the layout, 'din5008' | 'modern') is called `layout` since the settings were aligned (Welle 43): the colour theme has its own key, `letterTheme`. The old value is carried over once and the old key removed. */
+    const legacy = this.settings as unknown as Record<string, unknown>;
+    if ('theme' in legacy) {
+      if (data.layout === undefined && typeof legacy.theme === 'string' && legacy.theme !== '') this.settings.layout = legacy.theme;
+      delete legacy.theme;
+      migrated = true;
+    }
     /* `mobileExport` (bis 1.4.0 ein Dropdown, seitdem ohne Leser) fällt weg; alte Werte werden beim Laden abgeräumt. */
     if ('mobileExport' in this.settings) { delete (this.settings as unknown as Record<string, unknown>).mobileExport; migrated = true; }
     /* Filename scheme (1.4.2, spec A3): only FRESH installs get the new
@@ -212,7 +233,13 @@ export class LetterheadApp {
       migrated = true;
     }
     if (data.fontFamily === 'Helvetica, Arial, sans-serif') { this.settings.fontFamily = ''; migrated = true; }
-    if (data.fontSizePt === 11) { this.settings.fontSizePt = ''; migrated = true; }
+    /* The old default 11 pt is cleared once. Since the print-size slider (Welle 43) 11 is an ordinary own
+       value, so the flag keeps the clean-up from eating it on the next start. */
+    if (!data.fontSizeDefaultCleared) {
+      if (data.fontSizePt === 11) this.settings.fontSizePt = '';
+      this.settings.fontSizeDefaultCleared = true;
+      migrated = true;
+    }
     if (data.defaultGruss === 'Mit freundlichen Grüßen') { this.settings.defaultGruss = ''; migrated = true; }
     /* If a design-variant file was pasted into "Eigenes CSS", adopt it as the
        built-in Stil/Infozeile and clear the field — the variants ship built in. */
@@ -291,9 +318,27 @@ export class LetterheadApp {
   async resolveNote(file: TFile): Promise<LetterModelResolved> {
     const { body } = splitFrontmatter(await this.app.vault.cachedRead(file));
     const bodyHtml = await this.renderMarkdownToHtml(body, file.path);
-    const model: LetterModelResolved = { ...this.letterFields(file), logo: await this.loadLogo(), bodyMarkdown: body, bodyHtml };
+    const model: LetterModelResolved = { ...this.letterFields(file), logo: await this.loadLogo(), bodyMarkdown: body, bodyHtml, ...(await this.letterTheme(file)) };
     if (model.recipient.length === 0) new Notice(t('notice_no_recipient'));
     return model;
+  }
+
+  /** The theme of the letter of one note, read fresh; what it cannot give is said, one notice each. */
+  private async letterTheme(file: TFile): Promise<Pick<LetterModelResolved, 'themeTokens' | 'themeName' | 'themeProblems' | 'customCss'>> {
+    const theme = await readLetterTheme(this.app, this.settings, this.app.metadataCache.getFileCache(file)?.frontmatter ?? {});
+    const strings = getLang() === 'de' ? EXPORT_THEME_STRINGS_DE : EXPORT_THEME_STRINGS_EN;
+    for (const problem of theme.problems) new Notice(`Letterhead: ${exportThemeProblemText(strings, problem)}`);
+    return {
+      themeTokens: letterThemeTokens(theme.values, normalizePrintProfile(this.settings.printProfile)),
+      themeName: theme.values === null ? null : theme.label,
+      themeProblems: theme.problems,
+      customCss: theme.custom,
+    };
+  }
+
+  /** The settings as they apply to the letter of `model`: the custom CSS is what the CSS check let through (same as the theme store of the settings page reads). */
+  settingsFor(model: Pick<LetterModelResolved, 'customCss'>): LetterheadSettings {
+    return { ...this.settings, customCss: model.customCss };
   }
 
   /** The fields of the letter of one note, from Obsidian's metadata and the settings. Reads nothing else and draws nothing: the
@@ -319,12 +364,14 @@ export class LetterheadApp {
     const sprache = normSprache(getField(idx, ALIASES.sprache)) || normSprache(s.briefSprache) || 'de';
     const labels = (LETTER_LABELS as Record<string, typeof LETTER_LABELS.de>)[sprache] || LETTER_LABELS.de;
 
-    /* free-form info-block rows: flat info_1..info_4 ("Label: Wert"), then the
+    /* free-form info-block rows: flat info_1..info_4 ("Label: Wert", also
+       spelled infoblock_<n>, as the insert command counts them), then the
        `info:` map of label -> value. */
     const infoExtra: Array<[string, string]> = [];
     for (let i = 1; i <= 4; i++) {
-      const raw = getField(idx, ['info_' + i]);
-      if (raw === undefined || raw === null || raw === '') continue;
+      // The first spelling with a value wins: an empty `info_1` must not hide `infoblock_1`.
+      const raw = ['info_' + i, 'infoblock_' + i].map((k) => getField(idx, [k])).find((v) => v !== undefined && v !== null && v !== '');
+      if (raw === undefined) continue;
       const sv = raw instanceof Date ? this.formatDate(raw) : asText(raw);
       const ci = sv.indexOf(':');
       if (ci > 0) infoExtra.push([sv.slice(0, ci).trim(), sv.slice(ci + 1).trim()]);
@@ -395,7 +442,7 @@ export class LetterheadApp {
   /* ---- vector PDF: merge head pass + body pass into one writer ---- */
 
   async buildPdfBytes(model: LetterModelResolved, report?: { simplified: number }): Promise<Uint8Array> {
-    const settings = this.settings;
+    const settings = this.settingsFor(model);
 
     // 1. Logo first: its drawn size places the sender name next to it (showNameWithLogo).
     //    Scaling VERBATIM from main.js.reference:1119-1130 (logoToJpeg is now imageToJpeg).
@@ -509,16 +556,21 @@ export class LetterheadApp {
     return buildFilename(this.settings.filenameTemplate, this.filenameValues(model));
   }
 
+  /** The output target that applies: the shared value of the Settings Assistant before the own one (kit `readOutputTarget`); the stored `outputMode` may still carry an old name (`nextToNote`). */
+  outputTarget(): OutputTarget {
+    return readOutputTarget(this.app, { destination: this.settings.outputMode, folder: this.settings.outputFolder || '' }, 'besideNote');
+  }
+
   /** The configured output target. */
   outputMode(): OutputMode {
-    return (this.settings.outputMode || 'nextToNote') as OutputMode;
+    return modeOfDestination(this.outputTarget().destination);
   }
 
   private outputOptions(model: LetterFields, attachmentPath: string): WritePdfOptions {
     return {
       baseName: this.letterFilename(model),
       noteDir: model.sourceFile && model.sourceFile.parent ? model.sourceFile.parent.path : '',
-      customFolder: normalizePath(this.settings.outputFolder || ''), attachmentPath, isMobile: Platform.isMobile,
+      customFolder: normalizePath(this.outputTarget().folder), attachmentPath, isMobile: Platform.isMobile,
     };
   }
 
@@ -573,13 +625,16 @@ export class LetterheadApp {
       recipientMissing: m.recipient.length === 0,
       logoMissing: this.settings.showLogo && (this.settings.logoPath || '').trim() !== '' && m.logo === '',
       simplified: report.simplified,
+      themeName: m.themeName,
+      themeProblems: m.themeProblems,
     };
   }
 
   /** The letter as the print dialog would draw it, printed to PDF by the Kit print module (desktop only). */
   async buildChromiumPdfBytes(model: LetterModelResolved): Promise<Uint8Array> {
     const bodyHtml = await this.renderMarkdownToHtml(model.bodyMarkdown, model.sourcePath, true);
-    const html = buildChromiumDoc(buildLetterHtml(model, this.settings, bodyHtml), buildCss(this.settings, model.stil));
+    const settings = this.settingsFor(model);
+    const html = buildChromiumDoc(buildLetterHtml(model, settings, bodyHtml), buildCss(settings, model.stil, model.themeTokens));
     return this.desktopPrint(activeDocument, html, { pageSize: 'A4', printBackground: true });
   }
 
@@ -609,7 +664,8 @@ export class LetterheadApp {
        (verified on macOS 26.5 / Electron with 1.4.1, which offered
        "<note> - <vault> - Obsidian <version>.pdf"). doPrint swaps it in and
        restores it on cleanup. */
-    doPrint(buildLetterHtml(m, this.settings, m.bodyHtml), buildCss(this.settings, m.stil),
+    const settings = this.settingsFor(m);
+    doPrint(buildLetterHtml(m, settings, m.bodyHtml), buildCss(settings, m.stil, m.themeTokens),
       this.letterFilename(m));
   }
 
@@ -618,8 +674,9 @@ export class LetterheadApp {
   async previewLetter(): Promise<void> {
     const m = await this.resolveLetter();
     if (!m) return;
-    const html = buildLetterHtml(m, this.settings, m.bodyHtml);
-    const css = buildCss(this.settings, m.stil);
+    const settings = this.settingsFor(m);
+    const html = buildLetterHtml(m, settings, m.bodyHtml);
+    const css = buildCss(settings, m.stil, m.themeTokens);
     new LetterheadPreviewModal(this.app, this, html, css).open();
   }
 }

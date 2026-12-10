@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF output — hand the finished PDF bytes to the configured target.
  *
@@ -38,6 +38,11 @@ export type OutputMode = 'nextToNote' | 'attachmentFolder' | 'customFolder' | 's
 const DESTINATION: Record<OutputMode, OutputDestination> = {
   nextToNote: 'besideNote', attachmentFolder: 'attachmentFolder', customFolder: 'customFolder', share: 'share',
 };
+
+/** The other way: the shared output target (kit `readOutputTarget`) speaks `OutputDestination`, the export of the app still speaks `OutputMode`. */
+export function modeOfDestination(destination: OutputDestination): OutputMode {
+  return (Object.keys(DESTINATION) as OutputMode[]).find((mode) => DESTINATION[mode] === destination) ?? 'nextToNote';
+}
 
 /** After saving to the vault, mobile still needs the share sheet to get the PDF
  *  out of Obsidian; on desktop the file is simply there. 'share' mode shares by

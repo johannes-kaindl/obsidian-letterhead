@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead als App im Kit (Welle 41, Umzug obsidian-letterhead): der Einstieg `mountLetterhead(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLetterhead`), `styles.css` (Kopie von
 // `LETTERHEAD_CSS`) und Doku; alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/letterhead/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
 //
@@ -7,6 +7,8 @@
 import { Platform, type Plugin } from "obsidian";
 import { t } from "../../kit/i18n";
 import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
+import { watchOutputTarget } from "../../kit-obsidian/output-destination-setting";
+import { refreshSettingsTab } from "../../kit-obsidian/settings_walker";
 import { LETTERHEAD_STRINGS_DE, LETTERHEAD_STRINGS_EN } from "./strings";
 import { LetterheadApp } from "./obsidian/app";
 import { LetterheadSettingTab } from "./obsidian/settings-tab";
@@ -31,7 +33,10 @@ export async function mountLetterhead(plugin: Plugin): Promise<LetterheadApp> {
     desktopPrint: { get: () => app.desktopPrint, set: (v: typeof printHtmlToPdf) => { app.desktopPrint = v; }, configurable: true },
     saveSettings: { value: () => app.saveSettings(), configurable: true },
   });
-  plugin.addSettingTab(new LetterheadSettingTab(plugin.app, app));
+  const tab = new LetterheadSettingTab(plugin.app, app);
+  plugin.addSettingTab(tab);
+  // The shared output target (Settings Assistant) can change while the tab is open: the rows show the value that applies.
+  watchOutputTarget(plugin.app, plugin, () => { refreshSettingsTab(tab); });
 
   plugin.addRibbonIcon("mail", t("cmd_export"), () => { void app.exportLetter(); });
   plugin.addCommand({ id: "export-letter", name: t("cmd_export"), callback: () => { void app.exportLetter(); } });

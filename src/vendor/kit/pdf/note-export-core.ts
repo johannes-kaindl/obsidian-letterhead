@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, reiner Teil (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/core/desktop-print.ts`, `prepare.ts`, `frontmatter.ts`, `filename.ts`).
 //
 // Was hier steht, gilt für jeden Exporter, der eine Notiz als PDF druckt: die zwei Profile des Desktop-Wegs (Papier, wie in Obsidian), das CSS nach dem gesammelten Theme-CSS (Rücksetzung, Profil, Pfeilsymbol,
@@ -13,7 +13,10 @@
 //  3. Die Umbruch-Klasse heißt `okit-note-pdf-break` statt `paperize-break` (kein Pluginname im Kit).
 import { pageCss } from "../print-document";
 import { buildFilename as fillTemplate } from "../filename-template";
-import { externalLinkIconCss, obsidianPrintResetCss, paperProfileCss } from "../print-css";
+import { toPrintValues, type PrintMode } from "../print-profile";
+import { parseCssColor } from "../css-color";
+import { mapThemeValues } from "../theme-roles";
+import { PRINT_PAGE_CLASS, externalLinkIconCss, obsidianPrintResetCss, paperProfileCss } from "../print-css";
 import { splitFrontmatter } from "../frontmatter";
 import { DEFAULT_OPTIONS, type FontChoice, type LayoutOptions } from "./options";
 
@@ -21,8 +24,6 @@ import { DEFAULT_OPTIONS, type FontChoice, type LayoutOptions } from "./options"
 
 /** Die Einstellungen, die der Export liest (der Verbraucher trägt mehr: Ausgabeziel, Dateischema, Oberfläche). Eine Wahrheit für den Desktop-Weg und den Vektor-Weg. */
 export interface NotePdfSettings extends Omit<DesktopPageSettings, "footer"> {
-  /** Aussehen des Desktop-PDFs: Papier (Tinte sparend) oder wie in Obsidian. Am iPhone ohne Wirkung. */
-  desktopProfile: DesktopProfile;
   fontChoice: FontChoice;
   baseSizePt: number;
   lineHeight: number;
@@ -60,19 +61,27 @@ export function settingsToLayoutOptions(s: NotePdfSettings, title: string | null
 
 /* ── Desktop-Profile und Seiten-CSS ─────────────────────────────────────── */
 
-export type DesktopProfile = "paper" | "screen";
+/** Das Druckprofil (Theme-Quelle, Runde C): `screen` wie in Obsidian, `color` auf Weiß mit den für Papier aufbereiteten Farben des Themes, `mono` schwarz auf weiß ohne
+ *  Flächen (das frühere Profil „Papier“, unverändert; Bilder und Zeichnungen behalten ihre Farben). */
+export type DesktopProfile = "screen" | PrintMode;
 
-/** Ein Export-Befehl; `profile: null` folgt der Einstellung `desktopProfile`. */
+/** Ein gespeicherter oder getippter Wert als Profil. `paper` ist der frühere Name von `mono`; Unbekanntes ist `fallback`. */
+export function normalizeDesktopProfile(v: unknown, fallback: DesktopProfile = "mono"): DesktopProfile {
+  if (v === "paper") return "mono";
+  return v === "screen" || v === "color" || v === "mono" ? v : fallback;
+}
+
+/** Ein Export-Befehl; `profile: null` folgt der Einstellung. */
 export interface ExportCommandDef { id: string; nameKey: string; profile: DesktopProfile | null }
 
-/** Befehle je Plattform: die zwei benannten Profile gibt es nur am Desktop (am iPhone wirkt kein Profil). */
+/** Befehle je Plattform: die zwei benannten Profile gibt es nur am Desktop. Die Kennung `export-pdf-paper` bleibt (Tastenkürzel der Nutzer), sie druckt `mono`. */
 export function exportCommands(isDesktop: boolean): ExportCommandDef[] {
   const base: ExportCommandDef[] = [{ id: "export-pdf", nameKey: "cmd.export", profile: null }];
   if (!isDesktop) return base;
   return [
     ...base,
     { id: "export-pdf-screen", nameKey: "cmd.exportScreen", profile: "screen" },
-    { id: "export-pdf-paper", nameKey: "cmd.exportPaper", profile: "paper" },
+    { id: "export-pdf-paper", nameKey: "cmd.exportPaper", profile: "mono" },
   ];
 }
 
@@ -94,7 +103,7 @@ export interface PageColors { background: string | null; muted: string | null }
 
 const PAGE_WIDTH_MM = { A4: 210, Letter: 215.9 } as const;
 
-/** Papier erzwingt das helle Theme (Mermaid, Inline-Code), Bildschirm lässt die Klassen unberührt. */
+/** Die Druckprofile erzwingen das helle Theme (Mermaid, Inline-Code), Bildschirm lässt die Klassen unberührt. */
 export function profileBodyClass(profile: DesktopProfile, bodyClass: string): string {
   if (profile === "screen") return bodyClass;
   const rest = bodyClass.split(/\s+/).filter((c) => c !== "" && c !== "theme-dark" && c !== "theme-light");
@@ -102,7 +111,7 @@ export function profileBodyClass(profile: DesktopProfile, bodyClass: string): st
 }
 
 export function printBackgroundFor(profile: DesktopProfile): boolean {
-  return profile === "screen";
+  return profile !== "mono";
 }
 
 /** Breite des Satzspiegels in CSS-Pixeln (96 dpi): der Render-Container hat dieselbe Breite wie der Druck. */
@@ -130,15 +139,40 @@ export function paginationCss(s: DesktopPageSettings): string {
   return rules.join("\n");
 }
 
-/** Das CSS nach dem gesammelten Theme-CSS: Rücksetzung, Profil, Pfeilsymbol, Paginierung, `@page`. */
+/** Farbdruck: Grund weiß, Flächen hell, Text fast schwarz, Akzent und Signale aus dem Theme, für Papier aufbereitet (code-kit `print-profile`). `light` sind die Werte der hellen Seite
+ *  eines Themes; ohne sie (eingebauter Stil) gelten die festen Papierwerte, alles Übrige liefert das helle CSS des Dokuments. Geschrieben werden nur einzelne Farben, mit `!important`
+ *  an `body`, damit sie auch Theme-Regeln mit höherer Spezifität schlagen. */
+export function printColorCss(light: ReadonlyMap<string, string> = new Map()): string {
+  const colors = new Map([...toPrintValues(light, "color").values].filter(([, v]) => parseCssColor(v) !== null));
+  const mapping = Object.fromEntries([...colors.keys()].map((n) => [n, n as `--${string}`]));
+  const { entries } = mapThemeValues({ light: colors, dark: colors, findings: [] }, mapping, "light");
+  const p = `.${PRINT_PAGE_CLASS}`;
+  return [
+    `body {\n${entries.map(([n, v]) => `${n}: ${v} !important;`).join("\n")}\n}`,
+    "html, body { background: #ffffff !important; }",
+    `${p}, ${p} .markdown-preview-view { background: transparent !important; color: var(--text-normal) !important; }`,
+    `${p} a { text-decoration: underline; }`,
+  ].join("\n");
+}
+
+/** Was ein gewähltes Theme zum Seiten-CSS beiträgt. */
+export interface DesktopThemeLayer {
+  /** Werte der hellen Seite; nur der Farbdruck liest sie. */
+  light?: ReadonlyMap<string, string>;
+  /** Eigenes CSS des Nutzers; gilt zuletzt. */
+  custom?: string;
+}
+
+/** Das CSS nach dem gesammelten Theme-CSS: Rücksetzung, Profil, Pfeilsymbol, Paginierung, `@page`, eigenes CSS. */
 export function desktopExtraCss(
   profile: DesktopProfile,
   s: DesktopPageSettings,
   colors: PageColors,
   marginBoxes: boolean,
   externalLinkIcon: string | null = null,
+  theme: DesktopThemeLayer = {},
 ): string {
-  const paper = profile === "paper";
+  const paper = profile !== "screen";
   const background = paper ? undefined : colors.background ?? undefined;
   const numberColor = paper ? "#555" : colors.muted ?? undefined;
   const page = pageCss({
@@ -151,10 +185,12 @@ export function desktopExtraCss(
     footer: s.footer ?? undefined,
   });
   const parts = [obsidianPrintResetCss(), EDGE_GUARD_CSS];
-  if (paper) parts.push(paperProfileCss());
+  if (profile === "mono") parts.push(paperProfileCss());
+  else if (profile === "color") parts.push(printColorCss(theme.light));
   else if (background !== undefined) parts.push(`html, body { background: ${background}; }`);
   if (externalLinkIcon) parts.push(externalLinkIconCss(externalLinkIcon));
   parts.push(paginationCss(s), page);
+  if (theme.custom) parts.push(theme.custom);
   return parts.join("\n");
 }
 

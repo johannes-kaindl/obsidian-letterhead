@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Color themes for letters.** New settings under *Appearance*: *Theme* (the letter style as before, which stays the default, an installed Obsidian theme, the active one, or one of your own `.css` files), *Themes folder* and *Print profile* (like on screen, color saving ink, which is the default, or black and white). A note chooses its own theme with the property `letter-theme` or `theme`. A letter takes the text colors and the text font from a theme; the vector PDF takes the colors only. Not measured on iPhone, iPad, Windows or Linux.
+
+### Changed
+- **The settings page is now an overview with sections** (Letter, Sender, the letter’s elements, Frontmatter, Storage, Appearance, Advanced) with a help line on top.
+- The placeholders of the filename scheme now have English names (`{note}`, `{date}`, `{date_long}`, `{recipient}`, `{subject}`, `{reference}`) and the setting shows a preview. Schemes with the old German names keep working.
+- The base font size is a slider; without a value of your own the size of the letter style applies.
+- **Custom CSS is now checked.** CSS that would load something from elsewhere (a foreign `url()`, `@import`) is left out of the preview and the export as a whole, and the export says so; before, it was used unchecked.
+- The plugin is built with obsidian-kit 0.145.0 and code-kit 0.120.0.
+
+### Fixed
+- The letter preview no longer cuts off the **Export PDF** and **Close** buttons in low windows.
+- Info rows written as `infoblock_1` … `infoblock_4` now appear in the letter.
+
 ## [1.15.0] — 2026-12-06
 
 ### Added

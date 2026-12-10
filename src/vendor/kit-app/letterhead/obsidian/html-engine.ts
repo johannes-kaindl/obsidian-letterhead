@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for
@@ -46,6 +46,7 @@ import {
   PRINT_MARGIN_TOP_FOLLOW_MM,
   PRINT_MARGIN_BOTTOM_MM
 } from '../core/model';
+import type { LetterThemeTokens } from '../core/letter-theme';
 import { t } from '../strings';
 
 /* ------------------------------------------------------------------ *
@@ -67,9 +68,9 @@ const CALLOUT_CSS = [
   `.bk-body .callout-content > :last-child{ margin-bottom:0; }`,
 ].join('\n  ');
 
-export function buildCss(s: LetterheadSettings, stilKey: string | null | undefined): string {
+export function buildCss(s: LetterheadSettings, stilKey: string | null | undefined, theme: LetterThemeTokens = {}): string {
   const stil = STILE[(normStil(stilKey) || 'sachlich') as keyof typeof STILE] || STILE.sachlich;
-  const t2 = resolveTokens(stilKey, s);
+  const t2 = resolveTokens(stilKey, s, theme);
   const form = s.dinForm === 'A'
     ? { headTop: '12mm', f1: '87mm', f2: '192mm', addrTop: '27mm', infoTop: '32mm' }
     : { headTop: '14mm', f1: '105mm', f2: '210mm', addrTop: '45mm', infoTop: '50mm' };
@@ -374,7 +375,7 @@ export function buildLetterHtml(m: LetterHtmlModel, s: LetterheadSettings, bodyH
     (s.showHoleMark ? '<div class="bk-mark bk-lo"></div>' : '');
   const enclosures = buildEnclosuresHtml(m);
 
-  if (s.theme === 'modern') {
+  if (s.layout === 'modern') {
     const senderLines = [m.senderZusatz, m.senderStrasse, m.senderPlzOrt, m.senderTelefon, m.senderEmail, m.senderWeb]
       .filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('');
     return `<div class="bk-letter bk-modern">

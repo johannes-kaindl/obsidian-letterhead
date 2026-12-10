@@ -1,9 +1,13 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead — das CSS des Plugins (Welle 41): die eigenen Regeln, danach die Kit-Konstanten der Bausteine, die der Export zeichnet. Das Kit injiziert kein CSS: das Plugin kopiert `LETTERHEAD_CSS` mit Kopf in seine `styles.css`;
 // der Verdrahtungstest des Plugins vergleicht beide. Die eigentliche Brief-Gestaltung entsteht zur Laufzeit in `obsidian/html-engine.ts` und bleibt aus Obsidians CSS heraus.
 import { PRINT_TO_PDF_CSS } from "../../kit-obsidian/print-to-pdf";
 import { RENDER_NOTE_CSS } from "../../kit-obsidian/render-note";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
+import { SETTING_STATUS_CSS } from "../../kit-obsidian/setting-status";
+import { SETTINGS_OVERVIEW_CSS } from "../../kit-obsidian/settings-overview";
+import { STATUS_INDICATOR_CSS } from "../../kit-obsidian/status-indicator";
+import { THEME_SETTINGS_CSS } from "../../kit-obsidian/theme-settings";
 
 /** Die eigenen Regeln (Vorschau-Modal, Einstellungszeilen, Druckrahmen). */
 export const LETTERHEAD_OWN_CSS = `/* Briefkopf – in-app styles only.
@@ -14,10 +18,20 @@ export const LETTERHEAD_OWN_CSS = `/* Briefkopf – in-app styles only.
 .modal.briefkopf-preview-modal {
   width: min(900px, 96vw);
   max-width: 96vw;
+  height: 85vh;
+}
+/* The frame takes what title and buttons leave over: a fixed frame height
+   pushed the buttons out of a low window. */
+.briefkopf-preview-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .briefkopf-preview-frame {
   width: 100%;
-  height: 70vh;
+  flex: 1 1 0;
+  min-height: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   background: #ddd;
@@ -27,10 +41,7 @@ export const LETTERHEAD_OWN_CSS = `/* Briefkopf – in-app styles only.
   gap: 8px;
   justify-content: flex-end;
   margin-top: 10px;
-}
-.briefkopf-css-input {
-  width: 100%;
-  font-family: var(--font-monospace);
+  flex: 0 0 auto;
 }
 
 /* compact frontmatter field reference in the settings tab */
@@ -77,4 +88,10 @@ export const LETTERHEAD_CSS: string = [
   RENDER_NOTE_CSS.trim(),
   "/* Unsichtbarer Host für den Desktop-Druckweg (Kit: PRINT_TO_PDF_CSS). Kein Selektor „webview“ (Store-Lint). */",
   PRINT_TO_PDF_CSS.trim(),
+  "/* Zeilen „Theme“ der Einstellungen (Kit: THEME_SETTINGS_CSS) mit dem Status-Indikator ihrer Warnzeilen (STATUS_INDICATOR_CSS). */",
+  THEME_SETTINGS_CSS.trim(),
+  STATUS_INDICATOR_CSS.trim(),
+  "/* Einstellungsseite aus Bereichen: Warnzeile unter der Schwelle (Kit: SETTINGS_OVERVIEW_CSS) und Vorschau des Dateinamen-Schemas (Kit: SETTING_STATUS_CSS). */",
+  SETTINGS_OVERVIEW_CSS.trim(),
+  SETTING_STATUS_CSS.trim(),
 ].join("\n") + "\n";

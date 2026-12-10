@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/insert-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  The fields "Insert letter frontmatter into note" adds: only those the
  *  note does not carry yet, with the keys of the letter language. A key
@@ -44,7 +44,7 @@ export function missingLetterFields(
   add(K.stil, '', ALIASES.stil);
   add(K.infozeile, '', ALIASES.infozeile);
   add(K.sprache, lang, ALIASES.sprache);
-  // `infoblock_<n>` also counts, although the export reads `info_<n>` only: a note that has it gets no second row.
+  // `infoblock_<n>` also counts, the export reads it too: a note that has it gets no second row.
   for (let i = 1; i <= 4; i++) add('info_' + i, '', ['info_' + i, 'infoblock_' + i]);
   return missing;
 }

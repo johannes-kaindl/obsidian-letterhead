@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF · Letterhead HEAD pass — sender/contact, head separator,
  *  address field, info-block/date line, fold+hole marks — as absolute
@@ -86,7 +86,7 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   const off = Number(settings.printOffsetTopMm) || 0;
   const stilKey = (normStil(model.stil || settings.stil) || 'sachlich') as keyof typeof STILE;
   const fonts = styleFonts(stilKey);
-  const tokens = resolveTokens(stilKey, settings);
+  const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const sizePt = tokens.fontSizePt;
   const nameSizePt = parseLenPt(tokens.nameSize, sizePt + 5);
   const contactPt = sizePt - 1.5;

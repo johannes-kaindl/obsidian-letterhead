@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Body-IR — cursor hand-off (main.js.reference:1996-2033).
  *
@@ -61,7 +61,7 @@ export function layoutBody(
   contentTopMm: number
 ): { ops: DrawOp[]; pageCount: number } {
   const stilKey = (STILE[model.stil as keyof typeof STILE] ? model.stil : 'sachlich') as keyof typeof STILE;
-  const tokens = resolveTokens(stilKey, settings);
+  const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const fonts = styleFonts(model.stil);
   const g = dinGeometry(settings.dinForm);
   const sizePt = tokens.fontSizePt;

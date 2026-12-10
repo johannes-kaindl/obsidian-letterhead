@@ -642,7 +642,18 @@ async function messeOrdnerFeld(cdp: Cdp, port: number, vault: string): Promise<{
   const fenster = alsModal ? cdp : await attachTo('settings', port, vault);
   try {
     if (!fenster) return { feld: false, items: [] };
-    const findeFeld = `[...document.querySelectorAll('input[type="text"]')].find((i) => i.placeholder.startsWith('Export/'))`;
+    // Die Einstellungsseite besteht aus Bereichen (ab 20 Zeilen Unterseiten): das Feld liegt unter „Storage“.
+    const offen = await pollUntil<boolean>(
+      fenster,
+      `const zeile = [...document.querySelectorAll('.setting-item')].find((z) => z.querySelector('.setting-item-name')?.textContent?.trim() === 'Storage');
+       if (!zeile) return null;
+       zeile.click();
+       return true;`,
+      8_000,
+      250,
+    );
+    if (offen !== true) return { feld: false, items: [] };
+    const findeFeld = `[...document.querySelectorAll('.setting-item')].find((z) => z.querySelector('.setting-item-name')?.textContent?.trim() === 'Custom folder' && z.querySelector('input[type="text"]'))?.querySelector('input[type="text"]')`;
     const feldDa = await pollUntil<boolean>(fenster, `return ${findeFeld} ? true : null;`, 8_000, 250);
     if (feldDa !== true) return { feld: false, items: [] };
     // Die Vorschlagsliste füllt sich asynchron (Ordnerliste des Vaults); ein fester Schlaf nach dem
@@ -726,7 +737,7 @@ async function pruefeAblage(cdp: Cdp, vaultDir: string, port: number, vault: str
   record(
     'G5 Ausgabeordner-Feld schlägt vorhandene Ordner vor',
     vorschlag.feld && vorschlag.items.includes('Export/Briefe'),
-    vorschlag.feld ? `${vorschlag.items.length} Vorschläge: ${vorschlag.items.slice(0, 5).join(', ')}` : 'Feld mit Platzhalter "Export/…" nicht gefunden (8 s)',
+    vorschlag.feld ? `${vorschlag.items.length} Vorschläge: ${vorschlag.items.slice(0, 5).join(', ')}` : 'Feld „Custom folder“ unter „Storage“ nicht gefunden (8 s)',
   );
 }
 

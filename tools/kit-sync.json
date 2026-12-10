@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.131.0"
+      "ref": "0.145.0"
     },
     "code-kit": {
-      "ref": "0.109.0"
+      "ref": "0.120.0"
     }
   },
   "targets": [
@@ -31,7 +31,9 @@
         "frontmatter",
         "print-css",
         "output-target",
-        "link-target"
+        "link-target",
+        "shared-settings",
+        "folder-hide"
       ],
       "rewrite": [
         [
@@ -64,7 +66,21 @@
         "csp",
         "frontmatter-field",
         "is-record",
-        "cli-contract"
+        "cli-contract",
+        "theme-registry",
+        "theme-css-check",
+        "theme-vars",
+        "theme-roles",
+        "print-profile",
+        "css-rules",
+        "regexp-escape",
+        "safe-markdown",
+        "settings_schema",
+        "num",
+        "debounce",
+        "folder-scope",
+        "text-clip",
+        "theme-paper"
       ]
     },
     {
@@ -86,7 +102,23 @@
         "resolve-link",
         "render-note",
         "cli-actions",
-        "attachment-path"
+        "attachment-path",
+        "theme-export",
+        "theme-settings",
+        "theme-source-store",
+        "theme-probe",
+        "theme-scan",
+        "obsidian-themes",
+        "shared-settings",
+        "status-indicator",
+        "folder-suggest",
+        "plugin-api",
+        "watch-folder",
+        "filename-template-setting",
+        "output-destination-setting",
+        "setting-status",
+        "settings-overview",
+        "settings_walker"
       ],
       "rewrite": [
         [

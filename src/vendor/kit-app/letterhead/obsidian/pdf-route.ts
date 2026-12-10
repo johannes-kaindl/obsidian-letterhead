@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/pdf-route.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/pdf-route.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Weg des Haupt-Exportbefehls: am Desktop das Kit-Druckmodul (Chromium-PDF
  *  aus dem HTML-Brief, Datei ohne Dialog), sonst die Vektor-Engine.

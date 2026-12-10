@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/pure/pdf/callout-kinds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/pure/pdf/callout-kinds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/callout-kinds.ts
 // Callout-Typen für den PDF-Vektorweg: Alias-Tabelle und Standardfarben. Rein, kein DOM.
 // Herkunft: die dreizehn Grundtypen und ihre Aliase der Obsidian-Dokumentation (Callouts) und die Standardfarben von Obsidians `app.css`

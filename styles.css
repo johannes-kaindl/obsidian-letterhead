@@ -7,10 +7,20 @@
 .modal.briefkopf-preview-modal {
   width: min(900px, 96vw);
   max-width: 96vw;
+  height: 85vh;
+}
+/* The frame takes what title and buttons leave over: a fixed frame height
+   pushed the buttons out of a low window. */
+.briefkopf-preview-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .briefkopf-preview-frame {
   width: 100%;
-  height: 70vh;
+  flex: 1 1 0;
+  min-height: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   background: #ddd;
@@ -20,10 +30,7 @@
   gap: 8px;
   justify-content: flex-end;
   margin-top: 10px;
-}
-.briefkopf-css-input {
-  width: 100%;
-  font-family: var(--font-monospace);
+  flex: 0 0 auto;
 }
 
 /* compact frontmatter field reference in the settings tab */
@@ -76,7 +83,34 @@
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+/* Eine geschlossene Klapp-Sektion (collapsibleSection) am Ende des Wirts: unter ihrer Überschrift steht nichts, die Linie trennte nur Leerraum ab. */
+.setting-group .okit-setting-body:not(.setting-item) > .okit-collapsible.is-collapsed:last-child > .okit-collapsible-header { border-bottom: 0; }
 /* Unsichtbarer Render-Host im Sichtbereich (Kit: RENDER_NOTE_CSS). */
 .okit-render-note-host { position: fixed; left: 0; top: 0; width: var(--okit-render-width, 800px); opacity: 0; pointer-events: none; z-index: -1; }
 /* Unsichtbarer Host für den Desktop-Druckweg (Kit: PRINT_TO_PDF_CSS). Kein Selektor „webview“ (Store-Lint). */
 .okit-print-host { position: fixed; left: -10000px; top: 0; width: 794px; height: 1123px; }
+/* Zeilen „Theme“ der Einstellungen (Kit: THEME_SETTINGS_CSS) mit dem Status-Indikator ihrer Warnzeilen (STATUS_INDICATOR_CSS). */
+.okit-theme-setting, .okit-theme-css-setting { flex-wrap: wrap; }
+.okit-theme-setting > .setting-item-info { flex: 1 1 0; }
+.okit-theme-setting > .setting-item-control { flex: 0 1 auto; }
+.okit-theme-css-setting > .setting-item-control { flex: 1 1 100%; justify-content: flex-start; }
+.okit-theme-css-textarea { width: 100%; min-height: 8em; font-family: var(--font-monospace); }
+.okit-theme-warnings { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-theme-warnings:empty { display: none; }
+.okit-theme-warning .okit-status-label { overflow-wrap: anywhere; }
+.okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
+.okit-status-icon { display: inline-flex; align-items: center; }
+.okit-status-icon svg { width: 14px; height: 14px; }
+.okit-status.is-ok .okit-status-icon { color: var(--text-success); }
+.okit-status.is-error .okit-status-icon { color: var(--text-error); }
+.okit-status.is-warning .okit-status-icon { color: var(--text-warning); }
+.okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
+@keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
+/* Einstellungsseite aus Bereichen: Warnzeile unter der Schwelle (Kit: SETTINGS_OVERVIEW_CSS) und Vorschau des Dateinamen-Schemas (Kit: SETTING_STATUS_CSS). */
+.okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+.okit-setting-status-host { flex-wrap: wrap; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 0; }
+.okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-setting-status:empty { display: none; }
+.okit-setting-status .okit-status-label { overflow-wrap: anywhere; }

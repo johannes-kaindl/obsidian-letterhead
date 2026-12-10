@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
@@ -10,6 +10,9 @@ import { errorMessage } from "../../../kit/error-message";
 import { normInfozeile, normSprache, normStil } from "../core/frontmatter";
 import type { ExportWay, LetterExport, LetterFields, LetterheadApp, PdfEngine } from "./app";
 import { PRESET_STYLESHEET } from "./html-engine";
+import { LETTER_THEME_KEY } from "./theme";
+import { normalizePrintProfile } from "../../../kit-obsidian/theme-settings";
+import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import type { OutputMode } from "./output";
 
 const DESTINATIONS: Record<OutputMode, string> = {
@@ -27,7 +30,7 @@ function outputPlace(app: LetterheadApp): string {
   if (mode === "nextToNote") return "beside the note";
   if (mode === "attachmentFolder") return "the attachment folder of the vault";
   if (mode === "share") return "the share sheet of the system";
-  const folder = (app.settings.outputFolder || "").replace(/^\/+|\/+$/g, "");
+  const folder = app.outputTarget().folder.replace(/^\/+|\/+$/g, "");
   return folder === "" ? "the vault root" : cliStateText(folder);
 }
 
@@ -44,14 +47,17 @@ export function letterheadCliState(app: LetterheadApp): Record<string, unknown> 
     sender_profile: Object.values(s.sender ?? {}).some((v) => String(v ?? "").trim() !== ""),
     logo: s.showLogo && (s.logoPath || "").trim() !== "",
     custom_css: (s.customCss || "").trim() !== "" && s.customCss !== PRESET_STYLESHEET,
+    theme: cliStateText(s.letterTheme || LETTER_THEME_KEY),
+    themes_folder: cliStateText(s.themesFolder || ""),
+    print_profile: normalizePrintProfile(s.printProfile),
     browser_pdf: app.browserPdfAvailable(),
   };
 }
 
 const shareRefusal = (): CliActionError => new CliActionError(
   "refused",
-  'the output target is "Do not save, share directly", which opens a dialog of the system',
-  'Change "Output target" in the settings of the plugin to a place in the vault.',
+  'the output destination is "Share / open in another app", which opens a dialog of the system',
+  'Change "Output destination" in the settings of the plugin to a place in the vault.',
 );
 
 /** Everything both halves of an export check before anything else: the output target, the note, whether its properties are known. */
@@ -106,6 +112,8 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
   const path = done.saved.path;
   // "share" is refused above; only a target changed while the letter was drawn leads here.
   if (path === null) throw new CliActionError("failed", "the output target changed to sharing during the export: the PDF went to the share sheet, not to a place in the vault");
+  const themeProblems = done.themeProblems.map((p) => cliStateText(exportThemeProblemText(EXPORT_THEME_STRINGS_EN, p)));
+  const theme = done.themeName === null ? null : cliStateText(done.themeName);
   return {
     summary: `Exported ${file.path} to ${path} with the ${done.engine} engine${done.browserFailure === null ? "" : " (the browser PDF failed)"}.`,
     details: [
@@ -113,6 +121,8 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
       ...(done.recipientMissing ? [NO_RECIPIENT] : []),
       ...(done.logoMissing ? ["The logo could not be read: the letter has none."] : []),
       ...(done.simplified > 0 ? [`Blocks of the text the vector engine simplified: ${done.simplified}.`] : []),
+      ...(theme === null ? [] : [`theme: ${theme}`]),
+      ...themeProblems.map((p) => `theme: ${p}`),
     ],
     effect: "created",
     paths: [path],
@@ -120,6 +130,7 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
       note: file.path, destination: destinationName(app.outputMode()), engine: done.engine,
       ...(done.browserFailure === null ? {} : { browser_failure: done.browserFailure }),
       recipient_missing: done.recipientMissing, logo_missing: done.logoMissing, simplified: done.simplified,
+      theme, theme_problems: themeProblems,
     },
   };
 }
@@ -160,7 +171,7 @@ const WRITES_PDF = {
   state: "output_place",
 };
 
-const NEVER_REPLACES = "Never replaces a file: a taken name gets the next number. Refused while the output target is \"Do not save, share directly\". An https image in the text is fetched from the net.";
+const NEVER_REPLACES = "Never replaces a file: a taken name gets the next number. Refused while the output destination is \"Share / open in another app\". An https image in the text is fetched from the net.";
 
 function exportAction(app: LetterheadApp, name: string, way: ExportWay, description: string): CliAction {
   return {
