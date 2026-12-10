@@ -52,6 +52,8 @@ info_1: "Kundennummer: 12345"
 info_2: "Vertragsnummer: V-2026-007"
 ```
 
+`infoblock_1` … `infoblock_4` werden genauso gelesen; tragen beide Schreibweisen einen Wert, gilt `info_<n>`.
+
 Alternativ (für YAML-Nutzer) eine Map mit beliebig vielen Zeilen (Aliasse: `bezugszeichen`, `infoblock`):
 
 ```yaml

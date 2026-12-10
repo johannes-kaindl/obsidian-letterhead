@@ -52,6 +52,8 @@ info_1: "Customer number: 12345"
 info_2: "Contract number: V-2026-007"
 ```
 
+`infoblock_1` … `infoblock_4` are read the same way; if both spellings carry a value, `info_<n>` wins.
+
 Alternatively (for YAML users) a map with any number of rows (aliases: `bezugszeichen`, `infoblock`):
 
 ```yaml
