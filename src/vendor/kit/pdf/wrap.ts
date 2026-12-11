@@ -1,12 +1,14 @@
-// vendored from obsidian-kit@0.145.0, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/wrap.ts
 // Pure PDF line wrapping (AFM-accurate). No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js
 
 import { textWidthPt } from './metrics';
 
-export interface WrapRun { text: string; fontKey: string }
-export interface WrapSegment { text: string; fontKey: string; xPt: number }
+// Auszeichnung eines Laufs, die den Umbruch nicht verändert, aber Segmente trennt: das Layout zeichnet je Segment seine Linien und Farbe.
+export interface WrapStyle { strike?: boolean; underline?: boolean; color?: string }
+export interface WrapRun extends WrapStyle { text: string; fontKey: string }
+export interface WrapSegment extends WrapStyle { text: string; fontKey: string; xPt: number }
 export interface WrapLine { segments: WrapSegment[]; widthPt: number }
 
 /* ------------------------------------------------------------------ *
@@ -15,16 +17,22 @@ export interface WrapLine { segments: WrapSegment[]; widthPt: number }
 /* Bricht eine Folge stilisierter Runs in Zeilen ≤ maxWidthPt. Wörter sind
    durch Whitespace getrennt; Stilwechsel (fontKey) bleiben erhalten. Ein zu
    langes Einzelwort bleibt ungebrochen in eigener Zeile. */
-type Tok = { w: string; fontKey: string; space: boolean };
+type Tok = { w: string; fontKey: string; space: boolean; style: WrapStyle };
+
+// Nur gesetzte Eigenschaften: ein Segment ohne Auszeichnung behält genau die drei Schlüssel, die es immer hatte.
+export function wrapStyle(s: WrapStyle): WrapStyle {
+  return { ...(s.strike ? { strike: true } : {}), ...(s.underline ? { underline: true } : {}), ...(s.color ? { color: s.color } : {}) };
+}
 
 export function wrapRuns(runs: WrapRun[], maxWidthPt: number, sizePt: number): WrapLine[] {
   const widthOf = (t: Tok) => textWidthPt(t.fontKey, sizePt, t.w);
   const raw: Tok[] = [];
   for (const r of runs) {
     const parts = String(r.text).split(/(\s+)/);
+    const style = wrapStyle(r);
     for (const part of parts) {
       if (part === '') continue;
-      raw.push({ w: /^\s+$/.test(part) ? ' ' : part, fontKey: r.fontKey, space: /^\s+$/.test(part) });
+      raw.push({ w: /^\s+$/.test(part) ? ' ' : part, fontKey: r.fontKey, space: /^\s+$/.test(part), style });
     }
   }
   // Normalise: a non-space token that renders to zero width (e.g. an emoji fully
@@ -49,11 +57,11 @@ export function wrapRuns(runs: WrapRun[], maxWidthPt: number, sizePt: number): W
   }
   if (cur.length) { while (cur.length && cur[cur.length - 1]?.space) cur.pop(); lines.push(cur); }
   return lines.map((lineToks) => {
-    const segs = []; let x = 0;
+    const segs: WrapSegment[] = []; let x = 0;
     for (const t of lineToks) {
       const last = segs[segs.length - 1];
-      if (last && last.fontKey === t.fontKey) last.text += t.w;
-      else segs.push({ text: t.w, fontKey: t.fontKey, xPt: x });
+      if (last && last.fontKey === t.fontKey && !last.strike === !t.style.strike && !last.underline === !t.style.underline && last.color === t.style.color) last.text += t.w;
+      else segs.push({ text: t.w, fontKey: t.fontKey, xPt: x, ...t.style });
       x += widthOf(t);
     }
     return { segments: segs, widthPt: x };

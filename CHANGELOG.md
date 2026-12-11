@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- The help row in the settings has a button to request a feature.
+
+### Changed
+- Strikethrough and underline in the letter text now show in the vector PDF; before, only the plain text arrived there.
+- The plugin is built with obsidian-kit 0.149.0 and code-kit 0.123.0.
+
+### Fixed
+- An image whose path is written in a different Unicode form (for example by a Linux tool) is found for the vector PDF.
+- On desktop, the PDF export makes a second attempt when the print view is slow to start, before it falls back to the vector PDF.
+
 ## [1.16.0] — 2026-12-10
 
 ### Added

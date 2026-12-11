@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/obsidian/output-destination-setting.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/output-destination-setting.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // obsidian-kit/src/obsidian/output-destination-setting.ts
 //
 // „Ausgabeziel“ der Export-Plugins (Welle 42, Task „Ausgabeziel der Exporte als gemeinsamer Wert“): die Auswahlzeile samt Ordnerzeile und die Lesefunktion. Wortlaut wie epub-exporter,

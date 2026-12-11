@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/ir.ts
 // Platform-free intermediate representation — the kit contract.
 export type Align = 'left' | 'center' | 'right';
@@ -9,6 +9,12 @@ export interface Inline {
   italic?: boolean;
   code?: boolean;
   link?: string;
+  /** Durchgestrichen (`<del>`, `<s>`). */
+  strike?: boolean;
+  /** Unterstrichen (`<ins>`, `<u>`). */
+  underline?: boolean;
+  /** Farbe dieses Laufs (`#rrggbb`) für Text und Linien; ohne sie gilt die Farbe des Blocks. */
+  color?: string;
 }
 
 export interface ListItem {

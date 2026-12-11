@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/theme-css-check.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/theme-css-check.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { decodeCssEscapes, parseCssRules, readCssUrls, type CssRule } from "./css-rules";
 import { trimUrlLikeBrowser } from "./safe-markdown";
 

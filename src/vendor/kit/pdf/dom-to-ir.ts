@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Block, Inline, ListItem, Cell, Align } from './ir';
 import type { ExtractedCode } from './code-blocks';
 
@@ -110,21 +110,25 @@ function taskMarker(li: Element): string | null {
   return checked ? '[x] ' : '[ ] ';
 }
 
-// Inline runs (bold/italic/code/link) from an element's descendants. `imageText`: a table
+// The line decorations of a run as keys that exist only when set, so a document without them yields the same IR as before.
+const decoration = (ctx: { strike?: boolean; underline?: boolean }): { strike?: true; underline?: true } =>
+  ({ ...(ctx.strike ? { strike: true as const } : {}), ...(ctx.underline ? { underline: true as const } : {}) });
+
+// Inline runs (bold/italic/code/link, strike for del/s, underline for ins/u) from an element's descendants. `imageText`: a table
 // cell has no room for an image block, so an image there becomes a visible `[Bild: alt]`
 // run instead of vanishing (paperize-w8, 2026-09-25). Elsewhere images become blocks.
-function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
+function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string; strike?: boolean; underline?: boolean }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
   for (const c of Array.from(node.childNodes || [])) {
     if (isText(c)) {
       const txt = c.textContent || '';
-      if (txt) acc.push({ text: txt, bold: ctx.bold || undefined, italic: ctx.italic || undefined, code: ctx.code || undefined, link: ctx.link });
+      if (txt) acc.push({ text: txt, bold: ctx.bold || undefined, italic: ctx.italic || undefined, code: ctx.code || undefined, link: ctx.link, ...decoration(ctx) });
     } else if (isElem(c)) {
       const nm = nameOf(c);
-      if (nm === 'BR') { acc.push({ text: '\n' }); continue; }
+      if (nm === 'BR') { acc.push({ text: '\n', ...decoration(ctx) }); continue; }
       if (nm === 'IMG') {
         if (imageText) {
           const alt = (c as Element).getAttribute('alt');
-          acc.push({ text: alt ? `[${ph.image}: ${alt}]` : `[${ph.image}]`, bold: ctx.bold || undefined, italic: ctx.italic || undefined, link: ctx.link });
+          acc.push({ text: alt ? `[${ph.image}: ${alt}]` : `[${ph.image}]`, bold: ctx.bold || undefined, italic: ctx.italic || undefined, link: ctx.link, ...decoration(ctx) });
         }
         continue; // otherwise the image is emitted as its own block by the caller
       }
@@ -132,12 +136,14 @@ function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boole
       if (nm === 'INPUT') continue; // the task checkbox is surfaced via taskMarker, not as a run
       if (isCallout(c as Element)) continue; // a callout inside a list item is a block of its own (parseList), not a run of the item's text
       const gph = graphicPlaceholder(c as Element, ph);
-      if (gph) { acc.push({ text: gph }); if (stats) stats.graphics++; continue; }
+      if (gph) { acc.push({ text: gph, ...decoration(ctx) }); if (stats) stats.graphics++; continue; }
       const next = {
         bold: ctx.bold || nm === 'STRONG' || nm === 'B',
         italic: ctx.italic || nm === 'EM' || nm === 'I',
         code: ctx.code || nm === 'CODE',
         link: nm === 'A' ? ((c as HTMLAnchorElement).getAttribute('href') || ctx.link) : ctx.link,
+        strike: ctx.strike || nm === 'DEL' || nm === 'S',
+        underline: ctx.underline || nm === 'INS' || nm === 'U',
       };
       runsFrom(c, next, acc, ph, stats, imageText);
     }
@@ -150,7 +156,7 @@ function mergeRuns(runs: Inline[]): Inline[] {
   for (const r of runs) {
     const last = out[out.length - 1];
     if (r.text === '\n') { out.push(r); continue; }
-    if (last && last.text !== '\n' && !!last.bold === !!r.bold && !!last.italic === !!r.italic && !!last.code === !!r.code && last.link === r.link) last.text += r.text;
+    if (last && last.text !== '\n' && !!last.bold === !!r.bold && !!last.italic === !!r.italic && !!last.code === !!r.code && last.link === r.link && !!last.strike === !!r.strike && !!last.underline === !!r.underline) last.text += r.text;
     else out.push({ ...r });
   }
   return out.filter((r) => r.text !== '');

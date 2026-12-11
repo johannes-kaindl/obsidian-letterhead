@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/pure/pdf/metrics.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/pure/pdf/metrics.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/metrics.ts
 // Pure PDF font metrics (Core-14 AFM widths). No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js
@@ -20,6 +20,19 @@ export const BASE_FONTS: Record<string, string> = {
   times: 'Times-Roman', timesB: 'Times-Bold', timesI: 'Times-Italic', timesBI: 'Times-BoldItalic',
   cour: 'Courier', courB: 'Courier-Bold', courI: 'Courier-Oblique', courBI: 'Courier-BoldOblique'
 };
+
+// x-Höhen der Core-14-Schriften (AFM `XHeight`, 1/1000 em). Unterstreichungslage (-100) und -dicke (50) sind in allen zwölf Textschriften gleich
+// (`UnderlinePosition`, `UnderlineThickness`; Quelle wie die Breiten oben: @pdf-lib/standard-fonts 1.0.0).
+const X_HEIGHT: Record<string, number> = {
+  helv: 523, helvB: 532, helvI: 523, helvBI: 532,
+  times: 450, timesB: 461, timesI: 441, timesBI: 462,
+  cour: 426, courB: 439, courI: 426, courBI: 439,
+};
+
+/** Lage der Linien einer Schrift in 1/1000 em, bezogen auf die Grundlinie (positiv = darüber): Unterstreichen, Durchstreichen (halbe x-Höhe) und Dicke. Unbekannte Schrift zählt wie Helvetica. */
+export function decorationMetrics(fontKey: string): { underline: number; strike: number; thickness: number } {
+  return { underline: -100, strike: (X_HEIGHT[fontKey] ?? 523) / 2, thickness: 50 };
+}
 
 export function charWidth1000(fontKey: string, code: number): number {
   if (String(fontKey).startsWith('cour')) return 600;

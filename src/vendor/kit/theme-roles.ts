@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/theme-roles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/theme-roles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // new in Welle 42 (theme source for exports, building block 4 of the design "Runde C").
 // Writes theme values of unknown origin as CSS: for a style sheet or a `<style>` element, never into a `style` attribute or other HTML text.
 

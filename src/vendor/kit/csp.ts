@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/csp.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/csp.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: lifted from four private Content-Security-Policy strings (Welle 36, h1c, order 4 of the hypertext-exporter plan, spec 7.2, 7.3, 10, 14). Measured 2026-11-19:
 //   obsidian-paperize    src/obsidian/export-desktop.ts:26   PRINT_CSP          default-src 'none'; style-src 'unsafe-inline' https:; font-src data: https:; img-src data: https:
 //   obsidian-kit         pilot/papier-profil.ts:18           CSP                (the same string as paperize: the pilot prints what paperize prints)
@@ -23,6 +23,8 @@
 // run, the same script with its digest does, a one-byte change after the digest was taken stops it, and an image next to the file (`img-src 'self'`) loads from file://.
 //   default-src 'none'; style-src <hashes>; style-src-attr 'unsafe-inline'; script-src <hashes>; img-src data: [or 'self' data:]; media-src data: [or 'self' data:];
 //   base-uri 'none'; form-action 'none'; frame-src 'none'
+// `fonts: "data"` (Welle 46, order of hypertext-exporter: MathJax fonts) adds `font-src data:` after `media-src` and nothing else. Without it the bytes are the old
+// ones, and `default-src 'none'` blocks a `data:` font too (measured in Chromium, `npm run check:csp-chromium`). No `'self'`, no https: the page loads no font.
 // `style-src-attr 'unsafe-inline'` allows `style="…"` attributes only: a hash in `style-src` covers `<style>` elements, never attributes, and an exported note carries
 // attributes (colours, widths). It does not allow a `<style>` element or a `javascript:` anything. `frame-src 'none'` repeats what `default-src` already says, on purpose:
 // the spec lists it, and a later edit of `default-src` must not open frames. An empty hash list gives `'none'` for that directive (no style, no script): the page then
@@ -85,6 +87,8 @@ export interface StandalonePageOptions {
   scriptDigests: readonly string[];
   /** Where images and media come from: `"data"` (default) only from `data:` URLs, `"relative"` also from files next to the page (`'self'`; measured in Chromium on file://). */
   media?: "data" | "relative";
+  /** Whether the page carries its own fonts: `"data"` allows `@font-face` sources that are `data:` URLs, `"none"` (default) writes no `font-src`, so no font loads. */
+  fonts?: "none" | "data";
 }
 
 export interface StandalonePageCsp {
@@ -115,6 +119,7 @@ export function cspStandalonePage(options: StandalonePageOptions): StandalonePag
   const style = hashSources(options.styleDigests, rejected);
   const script = hashSources(options.scriptDigests, rejected);
   const media = options.media === "relative" ? ["'self'", "data:"] : ["data:"];
+  const fonts: Directive[] = options.fonts === "data" ? [["font-src", ["data:"]]] : [];
   const csp = serialize([
     ["default-src", [NONE]],
     ["style-src", style],
@@ -122,6 +127,7 @@ export function cspStandalonePage(options: StandalonePageOptions): StandalonePag
     ["script-src", script],
     ["img-src", media],
     ["media-src", media],
+    ...fonts,
     ...NO_BASE_OR_FORM,
     ["frame-src", [NONE]],
   ]);

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/theme-paper.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/theme-paper.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // new in Welle 42 (theme source for exports, Runde C): lifted from obsidian-kit `pure/theme-paper` before its first tag (it was taken out of the letterhead app
 // when paperize went the same way); no obsidian import, no vault. Consumers: obsidian-kit `obsidian/note-pdf-theme` (paperize) and the letterhead app.
 

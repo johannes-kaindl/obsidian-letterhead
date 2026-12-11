@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.

@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.145.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/layout.ts
 import { mmToPt, pageSizePt, hexToRgb01 } from './geometry';
 import { calloutColor } from './callout-kinds';
-import { textWidthPt } from './metrics';
-import { wrapRuns, WrapRun } from './wrap';
+import { textWidthPt, decorationMetrics } from './metrics';
+import { wrapRuns, wrapStyle, WrapRun, WrapSegment } from './wrap';
 import { Block, Inline, inlineText } from './ir';
 import { LayoutOptions, fontSet } from './options';
 import type { HeadingMark } from './outline';
@@ -60,6 +60,21 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     if (str !== '' && str != null) ops.push({ page, kind: 'text', x, y: yy, str: String(str), fontKey, sizePt: sz, rgb });
   };
 
+  // One wrapped segment: its text and, if the run asks for them, the strike and underline rules across exactly its width. The run's own colour wins over the block's.
+  const drawSegment = (x: number, yy: number, seg: WrapSegment, sz: number, blockRgb: [number, number, number]) => {
+    const rgb = seg.color ? hexToRgb01(seg.color) : blockRgb;
+    T(x, yy, seg.text, seg.fontKey, sz, rgb);
+    if (!seg.strike && !seg.underline) return;
+    const dm = decorationMetrics(seg.fontKey);
+    const x2 = x + textWidthPt(seg.fontKey, sz, seg.text);
+    const rule = (offset: number) => {
+      const ly = yy + (offset / 1000) * sz;
+      ops.push({ page, kind: 'line', x1: x, y1: ly, x2, y2: ly, wPt: (dm.thickness / 1000) * sz, rgb });
+    };
+    if (seg.underline) rule(dm.underline);
+    if (seg.strike) rule(dm.strike);
+  };
+
   // Move the cursor down by h pt; page-break if it would cross the bottom margin.
   const advance = (h: number): number => {
     if (y - h < bottomY) { page += 1; y = freshBaseline(); }
@@ -96,11 +111,11 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
 
   // Emit a wrapped run-block at the current cursor, then a gap.
   const emitInlines = (inlines: Inline[], sz: number, fontOverride: ((r: Inline) => string) | null, rgb: [number, number, number], gapAfter: number, indentPt: number) => {
-    const runs: WrapRun[] = (inlines.length ? inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: fontOverride ? fontOverride(r) : runFont(r) }));
+    const runs: WrapRun[] = (inlines.length ? inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: fontOverride ? fontOverride(r) : runFont(r), ...wrapStyle(r) }));
     const lines = wrapRuns(runs, curWidth() - indentPt, sz);
     for (const ln of lines) {
       const yy = advance(sz * lineH);
-      for (const seg of ln.segments) T(curLeft() + indentPt + seg.xPt, yy, seg.text, seg.fontKey, sz, rgb);
+      for (const seg of ln.segments) drawSegment(curLeft() + indentPt + seg.xPt, yy, seg, sz, rgb);
     }
     y -= gapAfter;
   };
@@ -407,7 +422,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
           // Wrap each cell, find the tallest, reserve that height, then paint cells + borders.
           const wrapped = cols.map((cw, c) => {
             const cell = cells[c] || { inlines: [] };
-            const runs: WrapRun[] = (cell.inlines.length ? cell.inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: headerRow ? F.bold : runFont(r) }));
+            const runs: WrapRun[] = (cell.inlines.length ? cell.inlines : [{ text: '' }]).map((r) => ({ text: r.text, fontKey: headerRow ? F.bold : runFont(r), ...wrapStyle(r) }));
             return wrapRuns(runs, cw - 2 * padPt, sz);
           });
           // rowH from this row's own wrap (same formula as rowHeight(); avoids a redundant re-wrap).
@@ -422,7 +437,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
             const lines = wrapped[c] ?? [];
             for (let li = 0; li < lines.length; li++) {
               const ly = rowTopY - padPt - ASCENT * sz - li * sz * lineH;
-              for (const seg of lines[li]?.segments ?? []) T(x + padPt + seg.xPt, ly, seg.text, seg.fontKey, sz, TEXT);
+              for (const seg of lines[li]?.segments ?? []) drawSegment(x + padPt + seg.xPt, ly, seg, sz, TEXT);
             }
             // vertical border
             ops.push({ page, kind: 'line', x1: x, y1: rowBotY, x2: x, y2: rowTopY, wPt: 0.4, rgb: TBORDER });

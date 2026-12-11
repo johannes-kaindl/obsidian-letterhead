@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { errorMessage } from "../kit/error-message";
 import type { ThemeCssFinding } from "../kit/theme-css-check";
 import { mapThemeValues, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";

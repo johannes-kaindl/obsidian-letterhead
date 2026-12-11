@@ -1,10 +1,10 @@
 {
   "source": "obsidian-kit",
-  "version": "0.145.0",
-  "sha": "1ed11c0",
+  "version": "0.149.0",
+  "sha": "8848174",
   "vendored": "pdf/*.ts, vault-path.ts, mermaid-wait.ts, image-source.ts, frontmatter.ts, print-css.ts, output-target.ts, link-target.ts, shared-settings.ts, folder-hide.ts",
-  "code_kit_version": "0.120.0",
-  "code_kit_sha": "c4a9c51",
+  "code_kit_version": "0.123.0",
+  "code_kit_sha": "4b72000",
   "code_kit_vendored": "filename-template.ts, data-url.ts, local-stamp.ts, timeout.ts, css-color.ts, fences.ts, rel-path.ts, run-exclusive.ts, error-message.ts, fold-case.ts, html-escape.ts, print-document.ts, i18n.ts, ensure-dir.ts, bytes-equal.ts, filename-policy.ts, csp.ts, frontmatter-field.ts, is-record.ts, cli-contract.ts, theme-registry.ts, theme-css-check.ts, theme-vars.ts, theme-roles.ts, print-profile.ts, css-rules.ts, regexp-escape.ts, safe-markdown.ts, settings_schema.ts, num.ts, debounce.ts, folder-scope.ts, text-clip.ts, theme-paper.ts",
   "note": "Verbatim snapshot aus ZWEI Quellen. Never hand-edit. Pins in tools/kit-sync.json, re-vendor via tools/sync-kit.sh (zentrales kit-sync im Dach, liest aus den Tag-Refs). Seit obsidian-kit 2ab1bb5 liegt die domaenenfreie pure-Teilmenge in code-kit; der Kopf jeder Datei nennt ihre Herkunft.",
   "license": "AGPL-3.0-or-later"

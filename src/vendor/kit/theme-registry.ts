@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // lifted from deck-core src/pure/presets/index.ts:140-165 (resolveTheme, listThemes, mergeThemes) and src/pure/theme-key.ts:3-45 (keyFromFilename, parseBaseFontPx,
 // the header directives of parseThemeMeta) and from slide-deck src/theme-source.ts:7-24 (the pure half of scanThemeFiles), 2026-12-02 (Welle 40, ck40b Teil B).
 import { escapeRegExp } from "./regexp-escape";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Setting } from "obsidian";
 import type { App, DropdownComponent, SettingDefinitionRender, SliderComponent } from "obsidian";
 import { debounced } from "../kit/debounce";
@@ -334,19 +334,20 @@ export interface PrintSizeTexts {
   reset: string;
 }
 
+// `\u00a0`: Zahl und Einheit bleiben zusammen; neben dem Regler stand am Handy sonst „pt“ allein in der zweiten Zeile.
 export const PRINT_SIZE_TEXTS_EN: PrintSizeTexts = {
   name: "Print size",
   desc: "Base font size of the PDF. Without a value of your own the theme's size applies.",
-  value: "{size} pt",
-  themeValue: "{size} pt (theme)",
+  value: "{size}\u00a0pt",
+  themeValue: "{size}\u00a0pt (theme)",
   reset: "Use the theme's size",
 };
 
 export const PRINT_SIZE_TEXTS_DE: PrintSizeTexts = {
   name: "Druckgröße",
   desc: "Grundschriftgröße im PDF. Ohne eigenen Wert gilt die Größe des Themes.",
-  value: "{size} pt",
-  themeValue: "{size} pt (Theme)",
+  value: "{size}\u00a0pt",
+  themeValue: "{size}\u00a0pt (Theme)",
   reset: "Größe des Themes verwenden",
 };
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/obsidian/print-to-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/print-to-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Platform } from "obsidian";
 import { withTimeout } from "../kit/timeout";
 import { errorMessage } from "../kit/error-message";
@@ -10,7 +10,9 @@ import { realClock } from "./clock";
  *
  * Vertrag: `printHtmlToPdf(doc, html, options) → Promise<Uint8Array>`. Scheitern ist immer ein
  * `PrintToPdfError` mit Art (`unavailable`, `timeout`, `aborted`, `empty`, `failed`); das
- * Element wird in jedem Fall entfernt. Keine Host-Bibliothek, kein dynamisches Laden: `<webview>`
+ * Element wird in jedem Fall entfernt. Meldet es sich in 15 s nicht bereit (unter Last gemessen),
+ * folgt genau ein zweiter Versuch mit einem frischen Element, innerhalb derselben Gesamtgrenze;
+ * sonst wird nichts wiederholt. Keine Host-Bibliothek, kein dynamisches Laden: `<webview>`
  * ist hier nur ein DOM-Element, dessen Methoden (`executeJavaScript`, `printToPDF`) der
  * Renderer bereitstellt.
  *
@@ -31,10 +33,15 @@ export interface PrintToPdfOptions {
   printBackground: boolean;
   /** Gesamtgrenze in Millisekunden (Vorgabe 60 000). */
   timeoutMs?: number;
+  /**
+   * Kleinstes PDF in Bytes, das trotz Größenschwelle gilt, wenn der Fühler sichtbare Medien sieht (Vorgabe `EMPTY_PDF_MAX_BYTES`). Nur senken, wer weiß, dass sein Dokument gesund so klein ausfällt:
+   * eine reine Vektorzeichnung hat rund 1 KB (svg-studio, `minBytes: 1`). Ohne die Angabe gilt auch mit Bild die Schwelle, weil ein kaputtes `img` mit Maß eine leere Seite von 664 bis 2298 Bytes ergibt.
+   */
+  minBytes?: number;
   signal?: AbortSignal;
 }
 
-/** Ein PDF unter dieser Größe ist eine leere Seite (gemessen: Kopf und Katalog ohne Inhalt). Die Größe allein trennt nicht — die Seitenzahl-Box hebt ein leeres PDF auf 5 bis 6,5 KB; maßgeblich ist `PRINT_CONTENT_PROBE` vor dem Druck. */
+/** Ein PDF unter dieser Größe ist eine leere Seite (gemessen: Kopf und Katalog ohne Inhalt). Die Größe allein trennt nicht — die Seitenzahl-Box hebt ein leeres PDF auf 5 bis 6,5 KB; maßgeblich ist `PRINT_CONTENT_PROBE` vor dem Druck. Sichtbare Medien heben die Schwelle nicht von selbst auf (Welle 46: ein kaputtes Bild meldet dem Fühler ebenfalls ein Medium); ein Aufrufer, dessen gesundes PDF kleiner ist, setzt `minBytes`. */
 export const EMPTY_PDF_MAX_BYTES = 4096;
 
 /**
@@ -90,7 +97,14 @@ export function hasVisibleContent(probe: unknown): boolean {
   return text > 0 || media > 0;
 }
 
+function sawMedia(probe: unknown): boolean {
+  if (typeof probe !== "object" || probe === null) return false;
+  const { media } = probe as { media?: unknown };
+  return typeof media === "number" && media > 0;
+}
+
 const DOM_READY_MS = 15_000;
+const DOM_READY_ATTEMPTS = 2;
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** Verbraucher kopiert die Konstante wortgleich in seine `styles.css`. */
@@ -124,8 +138,19 @@ export async function printHtmlToPdf(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const signal = options.signal;
   if (signal?.aborted) throw new PrintToPdfError("aborted", "Print was cancelled");
-  // `webview` fehlt in HTMLElementTagNameMap; createEl (statt createElement) verlangt der Store-Lint.
-  const wv = doc.body.createEl(WEBVIEW_TAG, { cls: "okit-print-host", attr: { src: "about:blank" } }) as unknown as WebviewLike;
+  const openView = (): { wv: WebviewLike; domReady: Promise<void>; close: () => void } => {
+    // `webview` fehlt in HTMLElementTagNameMap; createEl (statt createElement) verlangt der Store-Lint.
+    const wv = doc.body.createEl(WEBVIEW_TAG, { cls: "okit-print-host", attr: { src: "about:blank" } }) as unknown as WebviewLike;
+    let ready: () => void = () => undefined;
+    const domReady = new Promise<void>((resolve) => {
+      ready = () => resolve();
+      wv.addEventListener("dom-ready", ready, { once: true });
+    });
+    return { wv, domReady, close: () => { wv.removeEventListener("dom-ready", ready); wv.remove(); } };
+  };
+  let view = openView();
+  // Nach dem Ende des Aufrufs (Gesamtfrist) darf die noch laufende Arbeit kein Element mehr anlegen.
+  let settled = false;
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_, reject) => {
     if (!signal) return;
@@ -138,15 +163,16 @@ export async function printHtmlToPdf(
     if (signal?.aborted) throw new PrintToPdfError("aborted", "Print was cancelled");
   };
 
-  let domReadyFn: (() => void) | undefined;
-  const domReady = new Promise<void>((resolve) => {
-    domReadyFn = () => resolve();
-    wv.addEventListener("dom-ready", domReadyFn, { once: true });
-  });
-
   const work = (async (): Promise<Uint8Array> => {
-    const ready = await guard(withTimeout(domReady, DOM_READY_MS, realClock));
-    if (ready.timedOut) throw new PrintToPdfError("timeout", "The print view did not become ready");
+    for (let attempt = 1; ; attempt++) {
+      const ready = await guard(withTimeout(view.domReady, DOM_READY_MS, realClock));
+      if (!ready.timedOut) break;
+      if (attempt >= DOM_READY_ATTEMPTS || settled) throw new PrintToPdfError("timeout", "The print view did not become ready");
+      checkAbort();
+      view.close();
+      view = openView();
+    }
+    const wv = view.wv;
     checkAbort();
     await guard(wv.executeJavaScript(`document.open();document.write(${JSON.stringify(html)});document.close();0`));
     await guard(wv.executeJavaScript("document.fonts.ready.then(()=>0)"));
@@ -160,7 +186,8 @@ export async function printHtmlToPdf(
       preferCSSPageSize: true,
       generateTaggedPDF: true,
     }));
-    if (data.byteLength < EMPTY_PDF_MAX_BYTES) {
+    // Ein leerer Puffer fällt immer, auch mit `minBytes: 0`.
+    if (data.byteLength < Math.max(1, sawMedia(probe) ? options.minBytes ?? EMPTY_PDF_MAX_BYTES : EMPTY_PDF_MAX_BYTES)) {
       throw new PrintToPdfError("empty", `The PDF has only ${data.byteLength} bytes`);
     }
     return data;
@@ -175,8 +202,8 @@ export async function printHtmlToPdf(
     if (e instanceof PrintToPdfError) throw e;
     throw new PrintToPdfError("failed", errorMessage(e));
   } finally {
+    settled = true;
     if (signal && onAbort) signal.removeEventListener("abort", onAbort);
-    if (domReadyFn) wv.removeEventListener("dom-ready", domReadyFn);
-    wv.remove();
+    view.close();
   }
 }

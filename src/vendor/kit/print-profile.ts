@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/print-profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/print-profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // new in Welle 42 (theme source for exports, building block 5 of the design "Runde C": print is its own preparation, independent of light and dark).
 
 import { contrastRatio, formatCssColor, mixOver, parseCssColor, relativeLuminance, type Rgba } from "./css-color";

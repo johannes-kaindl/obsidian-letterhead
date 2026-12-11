@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.145.0",
-  "sha": "1ed11c0",
+  "version": "0.149.0",
+  "sha": "8848174",
   "vendored": "help-setting.ts, confirm.ts, share-export.ts, setting-body-host.ts, clock.ts, print-to-pdf.ts, inline-images.ts, plugin-language.ts, export-output.ts, path-reservation.ts, replace-file-safely.ts, resolve-link.ts, render-note.ts, cli-actions.ts, attachment-path.ts, theme-export.ts, theme-settings.ts, theme-source-store.ts, theme-probe.ts, theme-scan.ts, obsidian-themes.ts, shared-settings.ts, status-indicator.ts, folder-suggest.ts, plugin-api.ts, watch-folder.ts, filename-template-setting.ts, output-destination-setting.ts, setting-status.ts, settings-overview.ts, settings_walker.ts",
   "note": "Verbatim snapshot. Never hand-edit. Re-vendor via tools/sync-kit.sh (Werkzeug: ../tools/kit-sync, Pins in tools/kit-sync.json).",
   "license": "AGPL-3.0-or-later"

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.120.0, src/ts/pure/theme-vars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/theme-vars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // new in Welle 42 (theme source for exports, building block 1 of the design "Runde C"): reads through `css-rules` and `theme-css-check`, builds no second CSS reader.
 
 import { parseCssRules, type CssRule } from "./css-rules";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF · Letterhead HEAD pass — sender/contact, head separator,
  *  address field, info-block/date line, fold+hole marks — as absolute

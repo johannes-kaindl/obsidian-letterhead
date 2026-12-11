@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { DataAdapter } from "obsidian";
 import { normalizeVaultDir } from "../kit/vault-path";
 import { errorMessage } from "../kit/error-message";

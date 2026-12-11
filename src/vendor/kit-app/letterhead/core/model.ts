@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.145.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings, styles ("Stile"), DIN geometry, and the letterhead ->
  *  kit-engine LayoutOptions bridge.
