@@ -55,10 +55,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cwd } from 'node:process';
 
-import { createBilanz, parseArgs, runDriver } from '../../tools/obsidian-cdp/bilanz.js';
-import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, closeExtraLeaves, istAbgebrochen, notices, openExisting, pollUntil, requireVisible, schliesseDialog, schliesseEinstellungen } from '../../tools/obsidian-cdp/cdp.js';
-import { beurteileTeilen, gegenprobeAntwort, loeseExportAus, raeumeOrdnerAuf, stelleOrdnerHer, stubAn, stubAus, type TeilenBeobachtung, type TeilenTeilurteil } from '../../tools/obsidian-cdp/teilen.js';
-import { buildVault, requireEigenerBuild, stagingVaultDir } from '../../tools/obsidian-cdp/vault.js';
+import { createBilanz, parseArgs, runDriver } from '../../../tools/obsidian-cdp/bilanz.js';
+import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, closeExtraLeaves, istAbgebrochen, notices, openExisting, pollUntil, requireVisible, schliesseDialog, schliesseEinstellungen } from '../../../tools/obsidian-cdp/cdp.js';
+import { beurteileTeilen, gegenprobeAntwort, loeseExportAus, raeumeOrdnerAuf, stelleOrdnerHer, stubAn, stubAus, type TeilenBeobachtung, type TeilenTeilurteil } from '../../../tools/obsidian-cdp/teilen.js';
+import { buildVault, requireEigenerBuild, stagingVaultDir } from '../../../tools/obsidian-cdp/vault.js';
 
 const REPO_NAME = 'obsidian-letterhead';
 const PLUGIN_ID = 'letterhead';
