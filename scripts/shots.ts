@@ -29,9 +29,9 @@ import {
   openExisting,
   pollUntil,
   setAppConfig,
-} from '../../../tools/obsidian-cdp/cdp.js';
-import { boxOf, capture, setWindowSize, writeShot, type Rect } from '../../../tools/obsidian-cdp/shot.js';
-import { buildVault, stagingVaultDir } from '../../../tools/obsidian-cdp/vault.js';
+} from '../../tools/obsidian-cdp/cdp.js';
+import { boxOf, capture, setWindowSize, writeShot, type Rect } from '../../tools/obsidian-cdp/shot.js';
+import { buildVault, stagingVaultDir } from '../../tools/obsidian-cdp/vault.js';
 
 const PLUGIN_ID = 'letterhead';
 const REPO_NAME = 'obsidian-letterhead';
