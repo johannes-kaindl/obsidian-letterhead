@@ -1,6 +1,6 @@
 # AGENTS.md — obsidian-letterhead
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain. Begründete Abweichungen stehen unten unter „Abweichungen von der Leitkonvention".
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain. Begründete Abweichungen stehen unten unter „Abweichungen von der Leitkonvention".
 
 Conventions for AI agents (Claude Code, Codex, …) working on this repository.
 
@@ -41,7 +41,7 @@ Manuelles Deploy-Ziel: `<vault>/.obsidian/plugins/letterhead/`.
 
 ## Releasing
 
-Releases erzeugt **GitHub Actions** (`.github/workflows/release.yml`), getriggert durch einen SemVer-Tag (ohne v-Präfix). Der Workflow baut `main.js` frisch aus dem getaggten Commit (`npm ci` + `npm run gate`) und erstellt das GitHub-Release **und** eine Sigstore-Artifact-Attestation (SLSA-Provenance) auf den Build-Output. Voraussetzung: GitHub Actions sind im GitHub-Repo `johannes-kaindl/obsidian-letterhead` aktiviert. `npm run release -- <version>` ruft das zentrale Tooling im Dach; Dual-Push über `release.mjs`, Tag-Push und Store: `../.claude/rules/release-und-store.md`. **Nicht** manuell `gh release create`: Die Attestation kann nur der Actions-Lauf signieren (OIDC-Identität = Workflow, nicht Laptop); ein manuelles Release für denselben Tag hätte keine Provenance und kollidiert mit dem Workflow.
+Releases erzeugt **GitHub Actions** (`.github/workflows/release.yml`), getriggert durch einen SemVer-Tag (ohne v-Präfix). Der Workflow baut `main.js` frisch aus dem getaggten Commit (`npm ci` + `npm run gate`) und erstellt das GitHub-Release **und** eine Sigstore-Artifact-Attestation (SLSA-Provenance) auf den Build-Output. Voraussetzung: GitHub Actions sind im GitHub-Repo `johannes-kaindl/obsidian-letterhead` aktiviert. `npm run release -- <version>` ruft das zentrale Tooling im Dach; Dual-Push über `release.mjs`, Tag-Push und Store: `../../.claude/rules/release-und-store.md`. **Nicht** manuell `gh release create`: Die Attestation kann nur der Actions-Lauf signieren (OIDC-Identität = Workflow, nicht Laptop); ein manuelles Release für denselben Tag hätte keine Provenance und kollidiert mit dem Workflow.
 
 ## Conventions
 
@@ -49,7 +49,7 @@ Releases erzeugt **GitHub Actions** (`.github/workflows/release.yml`), getrigger
 - Remotes: Forgejo `origin`; `github` (Obsidian-Verzeichnis/BRAT) bekommt Branch und Tag nur über `release.mjs`, nie von Hand.
 - Frontmatter-Felder deutsch-first mit Aliassen (`docs/reference/frontmatter.md`).
 - Doku ist zweisprachig: Änderungen immer in **beiden** Sprachen pflegen (EN `*.md` + DE `*.de.md`), sonst driften die Versionen auseinander.
-- Workspace-weite Standards: `_docs/CONVENTIONS.md` im Maintainer-Workspace (`../../workspace/_docs`, siehe Kopf dieser Datei).
+- Workspace-weite Standards: `_docs/CONVENTIONS.md` im Maintainer-Workspace (`../../../workspace/_docs`, siehe Kopf dieser Datei).
 - **Nie im Repo:** absolute Pfade außerhalb des Repos (`/Users/…`, Vault-Pfade) — Platzhalter nutzen (`$VAULT/…`, `~/…`, repo-relativ). Herkunftsnachweise als Repo-Name + `Datei:Zeile` sind dagegen erwünscht. Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`). SDD-Artefakte (Specs, Pläne, Task-Reports) leben im Coding-Cockpit des Maintainers, nicht hier (CORE-META-14).
 
 ## Gotchas
@@ -64,9 +64,9 @@ Releases erzeugt **GitHub Actions** (`.github/workflows/release.yml`), getrigger
 - Bevor du etwas unter `src/vendor/` änderst, das Kit hebst oder `scripts/check-pure.mjs` anfasst: `.claude/rules/vendor-kit.md`.
 - Vor Änderungen an Modul-Layout, Export-Wegen oder Engine-Schichten: `docs/internal/architecture.md`.
 - Bevor du eine Altentscheidung (TypeScript-Umbau, kein HTML-Fallback, iframe-Druck, Briefsprache, Kit-Pin, SDD-Ablage) übernimmst: `docs/internal/decisions.md`.
-- Vor dem GUI-Smoke: `docs/SMOKE.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`.
-- Vor einem Release oder Store-Rescan: `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
-- Vor UI-Arbeit: `../UI-STANDARD.md`, `../.claude/rules/ui-bausteine.md`.
+- Vor dem GUI-Smoke: `docs/SMOKE.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../../.claude/rules/gui-smoke-treiber.md`, `../../.claude/rules/obsidian-instanz.md`, `../../.claude/rules/cdp-lock.md`.
+- Vor einem Release oder Store-Rescan: `../../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
+- Vor UI-Arbeit: `../../UI-STANDARD.md`, `../../.claude/rules/ui-bausteine.md`.
 
 ## Memory
 
@@ -78,4 +78,4 @@ Projekt-Memory unter `~/.claude/projects/<slug>/memory/` (Index: `MEMORY.md`). S
 
 ## Dach-Kontext (obsidian-plugins)
 
-Dieses Repo liegt unter dem Koordinations-Dach `obsidian-plugins/` (`..` vom Repo-Root). **Vor dem Lösen eines Problems:** `../AGENTS.md` (Kit-first-Regel) und `../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst. **Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../UI-STANDARD.md` ist verbindlich.
+Dieses Repo liegt unter dem Koordinations-Dach `obsidian-plugins/` (`..` vom Repo-Root). **Vor dem Lösen eines Problems:** `../../AGENTS.md` (Kit-first-Regel) und `../../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst. **Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../../UI-STANDARD.md` ist verbindlich.
