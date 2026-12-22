@@ -40,7 +40,7 @@ The command **Insert letter frontmatter into note** scaffolds the main fields. A
 
 > Letterhead: The browser PDF failed, using the vector PDF instead.
 
-**Cause:** on the desktop, **Export letter as PDF** prints the letter to a file with Obsidian's built-in browser engine. That step timed out, found nothing to print or is not available, so the plugin built the vector PDF instead. The file is still written to your **Output target**. Details are in the developer console (Ctrl+Shift+I, or Cmd+Option+I on macOS).
+**Cause:** on the desktop, **Export letter as PDF** prints the letter to a file with Obsidian's built-in browser engine. That step timed out, found nothing to print or is not available, so the plugin built the vector PDF instead. The file is still written to your **Output destination**. Details are in the developer console (Ctrl+Shift+I, or Cmd+Option+I on macOS).
 
 **Fix:** nothing is lost, but the vector PDF ignores class and font rules from your Custom CSS (see [theming](reference/theming.md)). Run the command again; if it keeps falling back, tell us the console message.
 
@@ -50,7 +50,7 @@ The command **Insert letter frontmatter into note** scaffolds the main fields. A
 
 **Cause:** the vector PDF was built, but writing it or opening the share sheet failed. Details are in the developer console (Ctrl+Shift+I, or Cmd+Option+I on macOS).
 
-**Fix:** under **Settings → Letterhead → Advanced** try a different **Output target** — a folder instead of *Do not save, share directly*, or the other way round — and export again. If the console shows an error, [open an issue](#getting-help) with it.
+**Fix:** under **Settings → Letterhead → Storage** try a different **Output destination** — a folder instead of *Share / open in another app*, or the other way round — and export again. If the console shows an error, [open an issue](#getting-help) with it.
 
 ## The logo does not show
 

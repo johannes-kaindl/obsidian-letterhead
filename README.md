@@ -91,7 +91,7 @@ Then: Obsidian → Settings → Community plugins → reload → enable **Letter
 
 1. Open a note and scaffold the fields with **Insert letter frontmatter into note** (or see the [example](examples/example-letter.md)), then fill them in.
 2. Run **Export letter as PDF** (command palette or the envelope ribbon icon). Use **Open letter preview** for a paginated preview first.
-3. **Desktop:** the PDF is written to your **Output target** (next to the note by default) — no dialog. For paper run **Print letter (print dialog)** instead and keep scaling at 100%. **iPhone/iPad:** the finished PDF is saved to your **Output target** and, where that target is *share directly*, handed to the system share sheet — tap **Save to Files** or send it anywhere.
+3. **Desktop:** the PDF is written to your **Output destination** (next to the note by default) — no dialog. For paper run **Print letter (print dialog)** instead and keep scaling at 100%. **iPhone/iPad:** the finished PDF is saved to your **Output destination** and, where that target is *Share / open in another app*, handed to the system share sheet — tap **Save to Files** or send it anywhere.
 
 The note body below the frontmatter is the letter text and is rendered as Markdown.
 
@@ -105,6 +105,8 @@ Letterhead adds commands to Obsidian's command line interface (switch it on in O
 | `letterhead:export` | exactly one of `path=`, `file=`; `dry-run` | Writes the letter of that note as a PDF, like **Export letter as PDF**: browser engine on the desktop, the vector engine if that fails; the answer names the engine |
 | `letterhead:export-vector` | exactly one of `path=`, `file=`; `dry-run` | The same with the vector engine and its fixed DIN layout |
 | `letterhead:insert-frontmatter` | exactly one of `path=`, `file=`; `dry-run` | Adds the letter fields the note does not have yet to its frontmatter |
+| `letterhead:check` | exactly one of `path=`, `file=` | Says what the letter of that note is missing (recipient, subject, sender, a readable date, the logo file, fields not in the frontmatter); reads only and answers with none of the field values |
+| `letterhead:reset-css` | `overwrite`; `dry-run` | Puts the custom CSS back to the commented preset; the current CSS is saved to `custom-css-backup.css` in the plugin folder first (replacing an older backup) |
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink. The commands never act on the active note by themselves. `dry-run` writes nothing and names the file or the fields the real call would write. Add `format=json` for scripts.
 
@@ -126,11 +128,11 @@ $ obsidian letterhead:insert-frontmatter path=drafts/Draft.md format=json
 {"ok":true,"effect":"changed","paths":["drafts/Draft.md"],"data":{"added":["empfaenger","betreff","anrede", …]}, …}
 ```
 
-An export is refused, and nothing is written, while the output target is **Do not save, share directly**:
+An export is refused, and nothing is written, while the output destination is **Share / open in another app**:
 
 ```text
 $ obsidian letterhead:export path=letters/First.md dry-run format=json
-{"ok":false,"error":{"code":"refused","message":"the output target is \"Do not save, share directly\", which opens a dialog of the system","hint":"Change \"Output target\" in the settings of the plugin to a place in the vault."}, …}
+{"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
 ```
 
 - **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads `https` images the letter text contains. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
@@ -141,22 +143,24 @@ $ obsidian letterhead:export path=letters/First.md dry-run format=json
 
 Everything is configured in **Settings → Letterhead**; nothing requires CSS. The essentials:
 
-| Group | What you set there |
-|-------|--------------------|
-| **Layout & style** | `DIN 5008` or `Modern`; one of three styles (matter-of-fact / classic / technical); full info block or plain date line; DIN form A (27 mm) or B (45 mm). |
-| **Sender profile** | Name, addition, street, postcode/city, phone, email, web — plus the return-address line for the envelope window. Every field is overridable per letter in the frontmatter. |
+| Area | What you set there |
+|------|--------------------|
+| **Letter** | `DIN 5008` or `Modern`; one of three styles (matter-of-fact / classic / technical); full info block or plain date line; DIN form A (27 mm) or B (45 mm); **letter language** (German or English printed labels, separate from the plugin's UI language); default closing. |
+| **Sender profile** | Name, addition, street, postcode/city, phone, email, web, and the return-address line for the envelope window. Every field is overridable per letter in the frontmatter. |
 | **Elements** | Fold marks, hole mark, print offset (shifts the content down if the address sits too high in the window), logo instead of the sender name (optionally with the name next to it). |
-| **Typography & language** | Font and font size overrides, date locale, **letter language** (German or English printed labels — separate from the plugin's UI language), default closing. |
-| **Advanced** | Output target, filename scheme, custom CSS. |
+| **Frontmatter (per letter)** | The fields a letter takes from its note, and a button that inserts them. |
+| **Storage** | Output destination, custom folder, filename template. |
+| **Appearance** | Theme, themes folder, print profile, custom CSS and its reset, font and print size. |
+| **Advanced** | Date locale. |
 
 **Color themes.** Under *Appearance*, **Theme** can take the text colors and the text font from an installed Obsidian theme, the active one, or a `.css` file in your **Themes folder**; the default is the letter style itself. A note overrides it with the property `letter-theme` (or `theme`). The **Print profile** prepares the colors for paper (default: *Print in color, saving ink*; also *Print in black and white* or *Like on screen*). Only the active Obsidian theme is read completely, in its current light or dark mode; other themes and theme files give only the values written literally in them. The vector PDF takes the colors, not the font.
 
 Two settings decide where your PDF ends up and what it is called:
 
-- **Output target** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved at all and **shared directly**. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
-- **Filename scheme** — the name of the exported PDF, and the one the print dialog proposes. Placeholders `{notiz}` `{datum}` `{datum_lang}` `{empfaenger}` `{betreff}` `{unserzeichen}`; anything else in the field is kept literally. `{datum}` yields **YYYY-MM-DD** so letters sort chronologically in a file manager, `{datum_lang}` prints the date as it appears in the letter.
+- **Output destination** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved in the vault and **shared or opened in another app**. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
+- **Filename template** — the name of the exported PDF, and the one the print dialog proposes. Placeholders `{note}` `{date}` `{date_long}` `{recipient}` `{subject}` `{reference}` (the former German names such as `{datum}` still work); anything else in the field is kept literally. `{date}` yields **YYYY-MM-DD** so letters sort chronologically in a file manager, `{date_long}` prints the date as it appears in the letter.
 
-Existing installations keep their previous behaviour (share directly, `{notiz}`); only fresh installations start with the new defaults. Full reference: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).
+Existing installations keep their previous behaviour (*Share / open in another app*, `{note}`); only fresh installations start with the new defaults. Full reference: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).
 
 ## How it works
 
@@ -179,7 +183,7 @@ Both routes share the same geometry. DIN 5008 positions — address field, fold 
 
 ## Theming
 
-Pick a style and info-line mode directly in the settings — no CSS required. For fine-tuning beyond that, the look is driven entirely by CSS custom properties (design tokens): the **Custom CSS** field (**Settings → Advanced**) comes pre-filled with a fully commented-out preset — uncomment a line and adjust it; the **Reset preset** button restores that initial state after a confirmation (your previous CSS is saved to `custom-css-backup.css` in the plugin folder), or you can copy [`presets/letterhead-theme.css`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/presets/letterhead-theme.css). Geometry tokens marked *DIN-critical* keep the address block aligned with the envelope window — change them deliberately. Full token list: [docs/reference/theming.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/theming.md).
+Pick a style and info-line mode directly in the settings — no CSS required. For fine-tuning beyond that, the look is driven entirely by CSS custom properties (design tokens): the **Custom CSS** field (**Settings → Appearance**) comes pre-filled with a fully commented-out preset — uncomment a line and adjust it; the **Reset preset** button (row **Reset custom CSS**) restores that initial state after a confirmation (your previous CSS is saved to `custom-css-backup.css` in the plugin folder), or you can copy [`presets/letterhead-theme.css`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/presets/letterhead-theme.css). Geometry tokens marked *DIN-critical* keep the address block aligned with the envelope window — change them deliberately. Full token list: [docs/reference/theming.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/theming.md).
 
 ## Development
 

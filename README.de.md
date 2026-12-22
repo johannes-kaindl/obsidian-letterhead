@@ -90,7 +90,7 @@ Dann: Obsidian → Einstellungen → Community-Plugins → neu laden → **Lette
 
 1. Notiz öffnen und mit dem Befehl **Insert letter frontmatter into note** die Felder anlegen (oder siehe [Beispiel](examples/example-letter.md)), dann ausfüllen.
 2. Befehl **Export letter as PDF** (Befehlspalette oder Briefumschlag-Icon). Mit **Open letter preview** vorab seitenecht prüfen.
-3. **Desktop:** Die PDF wird ins eingestellte **Ausgabeziel** geschrieben (standardmäßig neben die Notiz) — ohne Dialog. Für Papier stattdessen **Print letter (print dialog)** ausführen und die Skalierung auf 100 % lassen. **iPhone/iPad:** Die fertige PDF wird ins eingestellte **Ausgabeziel** geschrieben; steht dieses auf *direkt teilen*, öffnet sich das System-Teilen-Menü — **„In Dateien sichern"** tippen oder beliebig weiterleiten.
+3. **Desktop:** Die PDF wird ins eingestellte **Ausgabeziel** geschrieben (standardmäßig neben die Notiz) — ohne Dialog. Für Papier stattdessen **Print letter (print dialog)** ausführen und die Skalierung auf 100 % lassen. **iPhone/iPad:** Die fertige PDF wird ins eingestellte **Ausgabeziel** geschrieben; steht dieses auf *Teilen / in anderer App öffnen*, öffnet sich das System-Teilen-Menü — **„In Dateien sichern"** tippen oder beliebig weiterleiten.
 
 Der Notiztext unter dem Frontmatter ist der Brieftext und wird als Markdown gerendert.
 
@@ -104,6 +104,8 @@ Letterhead ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians al
 | `letterhead:export` | genau eines von `path=`, `file=`; `dry-run` | Schreibt den Brief dieser Notiz als PDF wie **Brief als PDF exportieren**: am Desktop mit der Browser-Engine, scheitert sie, mit der Vektor-Engine; die Antwort nennt die Engine |
 | `letterhead:export-vector` | genau eines von `path=`, `file=`; `dry-run` | Dasselbe mit der Vektor-Engine und ihrer festen DIN-Gestaltung |
 | `letterhead:insert-frontmatter` | genau eines von `path=`, `file=`; `dry-run` | Ergänzt im Frontmatter die Brief-Felder, die der Notiz noch fehlen |
+| `letterhead:check` | genau eines von `path=`, `file=` | Sagt, was dem Brief dieser Notiz fehlt (Empfänger, Betreff, Absender, ein lesbares Datum, die Logo-Datei, Felder, die nicht im Frontmatter stehen); liest nur und nennt keine Feldwerte |
+| `letterhead:reset-css` | `overwrite`; `dry-run` | Setzt das eigene CSS auf das auskommentierte Preset zurück; das bisherige CSS wird vorher als `custom-css-backup.css` im Plugin-Ordner gesichert (eine ältere Sicherung wird ersetzt) |
 
 `path=` ist ein genauer Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. Die Befehle wirken nie von sich aus auf die aktive Notiz. `dry-run` schreibt nichts und nennt die Datei oder die Felder, die der echte Aufruf schreiben würde. Für Skripte `format=json` anhängen.
 
@@ -125,11 +127,11 @@ $ obsidian letterhead:insert-frontmatter path=drafts/Draft.md format=json
 {"ok":true,"effect":"changed","paths":["drafts/Draft.md"],"data":{"added":["empfaenger","betreff","anrede", …]}, …}
 ```
 
-Ein Export wird abgelehnt, und nichts wird geschrieben, solange das Ausgabeziel **Nicht speichern, direkt teilen** ist:
+Ein Export wird abgelehnt, und nichts wird geschrieben, solange das Ausgabeziel **Teilen / in anderer App öffnen** ist:
 
 ```text
 $ obsidian letterhead:export path=letters/First.md dry-run format=json
-{"ok":false,"error":{"code":"refused","message":"the output target is \"Do not save, share directly\", which opens a dialog of the system","hint":"Change \"Output target\" in the settings of the plugin to a place in the vault."}, …}
+{"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
 ```
 
 - **Außer den Dateien in `paths`** legt ein Export die auf dem Weg zum Ziel fehlenden Ordner an (eigener Ordner, Anhangsordner), zeigt in der App dieselben Meldungen wie der Befehl und lädt `https`-Bilder, die der Brieftext enthält. Ein Probelauf legt nichts an, auch nicht den Anhangsordner; lässt sich der Pfad dort ausnahmsweise nicht nennen, ohne den Ordner anzulegen, wird der Probelauf abgelehnt und sagt das.
@@ -140,22 +142,24 @@ $ obsidian letterhead:export path=letters/First.md dry-run format=json
 
 Alles wird unter **Einstellungen → Letterhead** eingestellt; CSS ist für nichts davon nötig. Das Wesentliche:
 
-| Gruppe | Was du dort einstellst |
-|--------|------------------------|
-| **Layout & Stil** | `DIN 5008` oder `Modern`; einer von drei Stilen (sachlich / klassisch / technisch); vollständige Infozeile oder schlichte Datumszeile; DIN-Form A (27 mm) oder B (45 mm). |
-| **Absender-Profil** | Name, Zusatz, Straße, PLZ/Ort, Telefon, E-Mail, Web — dazu die Rücksendezeile für das Kuvertfenster. Jedes Feld ist pro Brief im Frontmatter überschreibbar. |
+| Bereich | Was du dort einstellst |
+|---------|------------------------|
+| **Brief** | `DIN 5008` oder `Modern`; einer von drei Stilen (sachlich / klassisch / technisch); vollständige Infozeile oder schlichte Datumszeile; DIN-Form A (27 mm) oder B (45 mm); **Briefsprache** (deutsche oder englische gedruckte Bezeichnungen, unabhängig von der Oberflächensprache); Standard-Grußformel. |
+| **Absender-Profil** | Name, Zusatz, Straße, PLZ/Ort, Telefon, E-Mail, Web, dazu die Rücksendezeile für das Kuvertfenster. Jedes Feld ist pro Brief im Frontmatter überschreibbar. |
 | **Elemente** | Falzmarken, Lochmarke, Druckversatz (schiebt den Inhalt nach unten, wenn die Anschrift im Fenster zu hoch sitzt), Logo statt Absendername (auf Wunsch mit dem Namen daneben). |
-| **Typografie & Sprache** | Schrift- und Schriftgrößen-Override, Datums-Locale, **Briefsprache** (deutsche oder englische gedruckte Bezeichnungen — unabhängig von der Oberflächensprache), Standard-Grußformel. |
-| **Erweitert** | Ausgabeziel, Dateinamen-Schema, eigenes CSS. |
+| **Frontmatter (pro Brief)** | Die Felder, die ein Brief aus seiner Notiz nimmt, und ein Knopf, der sie einfügt. |
+| **Ablage** | Ausgabeziel, eigener Ordner, Dateinamen-Schema. |
+| **Darstellung** | Theme, Themen-Ordner, Druckprofil, eigenes CSS und sein Zurücksetzen, Schrift und Druckgröße. |
+| **Erweitert** | Datums-Locale. |
 
 **Farbthemes.** Unter *Darstellung* übernimmt **Theme** die Textfarben und die Textschrift aus einem installierten Obsidian-Theme, dem aktiven oder einer `.css`-Datei in deinem **Themen-Ordner**; Standard ist der Briefstil selbst. Eine Notiz überschreibt das mit der Eigenschaft `letter-theme` (oder `theme`). Das **Druckprofil** bereitet die Farben für Papier auf (Standard: *Farbdruck, tintensparend*; auch *Schwarz-Weiß-Druck* oder *Wie am Bildschirm*). Vollständig gelesen wird nur das aktive Obsidian-Theme in seinem laufenden hellen oder dunklen Modus; andere Themes und Theme-Dateien liefern nur die Werte, die wörtlich darin stehen. Das Vektor-PDF übernimmt die Farben, nicht die Schrift.
 
 Zwei Einstellungen entscheiden, wo die PDF landet und wie sie heißt:
 
-- **Ausgabeziel** — wohin die exportierte PDF geschrieben wird: **neben die Notiz**, in **Obsidians Anhang-Ordner**, in einen **eigenen Ordner** oder gar nicht speichern und **direkt teilen**. Eine vorhandene Datei wird nie überschrieben, sondern bekommt die nächste freie Nummer (`Name 2.pdf`). Gilt für beide PDF-Exporte, nicht für den Druckdialog.
-- **Dateinamen-Schema** — wie die exportierte PDF heißt und was der Druckdialog vorschlägt. Platzhalter `{notiz}` `{datum}` `{datum_lang}` `{empfaenger}` `{betreff}` `{unserzeichen}`; alles andere im Feld bleibt wörtlich stehen. `{datum}` liefert **YYYY-MM-DD**, damit Briefe im Dateimanager chronologisch sortieren; `{datum_lang}` gibt das Datum so aus, wie es im Brief steht.
+- **Ausgabeziel** — wohin die exportierte PDF geschrieben wird: **neben die Notiz**, in **Obsidians Anhang-Ordner**, in einen **eigenen Ordner** oder gar nicht speichern und **Teilen / in anderer App öffnen**. Eine vorhandene Datei wird nie überschrieben, sondern bekommt die nächste freie Nummer (`Name 2.pdf`). Gilt für beide PDF-Exporte, nicht für den Druckdialog.
+- **Dateinamen-Schema** — wie die exportierte PDF heißt und was der Druckdialog vorschlägt. Platzhalter `{note}` `{date}` `{date_long}` `{recipient}` `{subject}` `{reference}` (die früheren deutschen Namen wie `{datum}` gelten weiter); alles andere im Feld bleibt wörtlich stehen. `{date}` liefert **YYYY-MM-DD**, damit Briefe im Dateimanager chronologisch sortieren; `{date_long}` gibt das Datum so aus, wie es im Brief steht.
 
-Bestehende Installationen behalten ihr bisheriges Verhalten (direkt teilen, `{notiz}`); nur Neuinstallationen starten mit den neuen Vorgaben. Vollständige Referenz: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).
+Bestehende Installationen behalten ihr bisheriges Verhalten (*Teilen / in anderer App öffnen*, `{note}`); nur Neuinstallationen starten mit den neuen Vorgaben. Vollständige Referenz: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).
 
 ## Funktionsweise
 
@@ -178,7 +182,7 @@ Beide Wege teilen sich dieselbe Geometrie. Die DIN-5008-Positionen — Anschrift
 
 ## Theming
 
-Stil und Infozeile wählst du direkt in den Einstellungen — ganz ohne CSS. Für Feinschliff darüber hinaus läuft das Aussehen komplett über CSS Custom Properties (Design-Tokens): Das Feld **Custom CSS** (**Einstellungen → Advanced**) ist mit einem vollständig auskommentierten Preset vorbefüllt — eine Zeile einkommentieren und anpassen; der Button **Reset preset** stellt diesen Ausgangszustand nach einer Rückfrage wieder her (dein bisheriges CSS wird als `custom-css-backup.css` im Plugin-Ordner gesichert), alternativ [`presets/letterhead-theme.css`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/presets/letterhead-theme.css) kopieren. Als *DIN-kritisch* markierte Geometrie-Tokens halten die Anschrift im Kuvertfenster — bewusst ändern. Vollständige Tokenliste: [docs/reference/theming.de.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/theming.de.md).
+Stil und Infozeile wählst du direkt in den Einstellungen — ganz ohne CSS. Für Feinschliff darüber hinaus läuft das Aussehen komplett über CSS Custom Properties (Design-Tokens): Das Feld **Custom CSS** (**Einstellungen → Darstellung**) ist mit einem vollständig auskommentierten Preset vorbefüllt — eine Zeile einkommentieren und anpassen; der Button **Reset preset** stellt diesen Ausgangszustand nach einer Rückfrage wieder her (dein bisheriges CSS wird als `custom-css-backup.css` im Plugin-Ordner gesichert), alternativ [`presets/letterhead-theme.css`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/presets/letterhead-theme.css) kopieren. Als *DIN-kritisch* markierte Geometrie-Tokens halten die Anschrift im Kuvertfenster — bewusst ändern. Vollständige Tokenliste: [docs/reference/theming.de.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/theming.de.md).
 
 ## Entwicklung
 
