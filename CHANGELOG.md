@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.17.0] — 2026-12-22
+
 ### Added
 
 - New command line actions `letterhead:check` (reads) and `letterhead:reset-css` (needs `overwrite`, backs up the CSS first).
