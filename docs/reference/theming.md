@@ -4,7 +4,7 @@
 
 The entire look runs on **CSS custom properties** ("design tokens"). The **style** chosen in the settings (matter-of-fact / classic / technical) sets the token defaults; your optional **Custom CSS** field is loaded *afterwards* and wins. So you simply override the tokens you want to change — though for most adjustments the style selection alone is enough.
 
-Quick start: The **Custom CSS** field (Settings → Advanced) is pre-filled with a fully commented-out preset — uncomment a line, adjust the value, done. **Reset preset** restores the initial state (identical to [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) after a confirmation; your previous CSS is saved to `custom-css-backup.css` in the plugin folder first.
+Quick start: The **Custom CSS** field (Settings → Appearance) is pre-filled with a fully commented-out preset — uncomment a line, adjust the value, done. **Reset preset** restores the initial state (identical to [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) after a confirmation; your previous CSS is saved to `custom-css-backup.css` in the plugin folder first.
 
 > Note: the `--bk-…` token prefix and `.bk-…` classes are historical — `bk` = "Briefkopf", the German word for letterhead and the project's original name.
 

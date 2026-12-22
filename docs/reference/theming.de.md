@@ -4,7 +4,7 @@
 
 Das gesamte Aussehen läuft über **CSS Custom Properties** („Design-Tokens"). Der in den Einstellungen gewählte **Stil** (Sachlich / Klassisch / Technisch) setzt die Token-Defaults; dein optionales Feld **Custom CSS** wird *danach* geladen und gewinnt. Du überschreibst also einfach die Tokens, die du ändern willst — für die meisten Anpassungen reicht aber schon die Stil-Auswahl.
 
-Schnellstart: Das Feld **Custom CSS** (Einstellungen → Advanced) ist mit einem komplett auskommentierten Preset vorbefüllt — Zeile einkommentieren, Wert anpassen, fertig. **Reset preset** stellt den Ausgangszustand wieder her (identisch mit [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) nach einer Rückfrage; dein bisheriges CSS wird vorher als `custom-css-backup.css` im Plugin-Ordner gesichert.
+Schnellstart: Das Feld **Custom CSS** (Einstellungen → Darstellung) ist mit einem komplett auskommentierten Preset vorbefüllt — Zeile einkommentieren, Wert anpassen, fertig. **Reset preset** stellt den Ausgangszustand wieder her (identisch mit [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) nach einer Rückfrage; dein bisheriges CSS wird vorher als `custom-css-backup.css` im Plugin-Ordner gesichert.
 
 > Hinweis: Das Token-Präfix `--bk-…` und die Klassen `.bk-…` sind historisch — `bk` = „Briefkopf", das deutsche Wort für den Briefkopf und der ursprüngliche Projektname.
 
