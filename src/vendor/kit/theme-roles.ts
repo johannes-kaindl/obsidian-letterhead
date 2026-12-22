@@ -1,4 +1,4 @@
-// vendored from code-kit@0.123.0, src/ts/pure/theme-roles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/theme-roles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // new in Welle 42 (theme source for exports, building block 4 of the design "Runde C").
 // Writes theme values of unknown origin as CSS: for a style sheet or a `<style>` element, never into a `style` attribute or other HTML text.
 
@@ -42,6 +42,49 @@ export type ThemeRole = keyof typeof THEME_ROLE_VARIABLES;
 
 const FONT_LIST = /^--(?:[\w-]*-)?font(?:-(?:text|interface|monospace|print|default))?(?:-theme|-override)?$/;
 const PLACEHOLDER = /^(["']?)\?\?\1$/;
+
+/** Nesting depth, number of references per value and length of every intermediate result: together they end cycles and the blow-up
+ *  through doubled references. */
+const VAR_MAX_DEPTH = 10;
+const VAR_MAX_REFS = 64;
+const VAR_MAX_LENGTH = 1000;
+
+/** Replaces every `var(--name, fallback)` in `value` by the value from `side`, also inside functions (`rgb(var(--x))`). If the name is
+ *  missing or its value does not resolve, the fallback counts. `null` when a reference has neither, the brackets do not close or a bound
+ *  breaks. A value without `var()` comes back trimmed. It does not check that a colour comes out.
+ *
+ *  Origin: obsidian-kit `src/obsidian/theme-export.ts` (Welle 48), unchanged in behaviour. */
+export function resolveThemeVar(side: ReadonlyMap<string, string>, value: string): string | null {
+  let refs = 0;
+  const resolve = (text: string, depth: number): string | null => {
+    if (text.length > VAR_MAX_LENGTH) return null;
+    const open = /var\(/gi;
+    let out = "";
+    let done = 0;
+    for (let m = open.exec(text); m !== null; m = open.exec(text)) {
+      // No lookbehind (iOS before 16.4): `myvar(` is not a reference.
+      if (m.index > 0 && /[\w-]/.test(text[m.index - 1] ?? "")) continue;
+      let level = 1;
+      let end = open.lastIndex;
+      for (; end < text.length && level > 0; end++) {
+        if (text[end] === "(") level++;
+        else if (text[end] === ")") level--;
+      }
+      const ref = level === 0 ? /^\s*(--[^\s,()]+)\s*(?:,([\s\S]*))?$/.exec(text.slice(open.lastIndex, end - 1)) : null;
+      if (ref === null || depth >= VAR_MAX_DEPTH || ++refs > VAR_MAX_REFS) return null;
+      const [, name = "", fallback] = ref;
+      const target = side.get(name);
+      const found = (target === undefined ? null : resolve(target, depth + 1)) ?? (fallback === undefined ? null : resolve(fallback, depth + 1));
+      if (found === null) return null;
+      out += text.slice(done, m.index) + found;
+      if (out.length > VAR_MAX_LENGTH) return null;
+      done = open.lastIndex = end;
+    }
+    out = (out + text.slice(done)).trim();
+    return out.length > VAR_MAX_LENGTH ? null : out;
+  };
+  return resolve(value, 0);
+}
 
 /** A value as a consumer wants it: trimmed, line breaks as spaces, and font lists without Obsidian's placeholder `??` for unset overrides and with the generic
  *  family `system-ui` unquoted (Chromium writes `BlinkMacSystemFont` back as the quoted name `"system-ui"`, which is a font of that name, not the generic one).

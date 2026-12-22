@@ -56,18 +56,6 @@
   color: var(--text-muted);
 }
 
-/* The print frame holds the letter while the OS print dialog is open. It is
-   parked off-screen rather than hidden with display:none — a display:none frame
-   is not laid out, and some engines then print a blank page. */
-.letterhead-print-frame {
-  position: fixed;
-  left: -9999px;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  border: 0;
-}
-
 /* Blockzeile in den Einstellungen: Innenabstand und Trennlinie in der Kartengruppe (Kit: SETTING_BODY_HOST_CSS); die eigene Regel .bk-settings-host entfiel. */
 /* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
 .setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
@@ -91,6 +79,15 @@
 .okit-render-note-host { position: fixed; left: 0; top: 0; width: var(--okit-render-width, 800px); opacity: 0; pointer-events: none; z-index: -1; }
 /* Unsichtbarer Host für den Desktop-Druckweg (Kit: PRINT_TO_PDF_CSS). Kein Selektor „webview“ (Store-Lint). */
 .okit-print-host { position: fixed; left: -10000px; top: 0; width: 794px; height: 1123px; }
+/* Versteckter Rahmen des Druckdialogs (Kit: PRINT_FRAME_CSS): neben dem Bild, nicht verborgen. */
+.okit-print-frame {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+}
 /* Zeilen „Theme“ der Einstellungen (Kit: THEME_SETTINGS_CSS) mit dem Status-Indikator ihrer Warnzeilen (STATUS_INDICATOR_CSS). */
 .okit-theme-setting, .okit-theme-css-setting { flex-wrap: wrap; }
 .okit-theme-setting > .setting-item-info { flex: 1 1 0; }
@@ -111,6 +108,16 @@
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
 /* Einstellungsseite aus Bereichen: Warnzeile unter der Schwelle (Kit: SETTINGS_OVERVIEW_CSS) und Vorschau des Dateinamen-Schemas (Kit: SETTING_STATUS_CSS). */
 .okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+.okit-overview-jump { cursor: var(--cursor-link); }
+.okit-overview-jump:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); border-radius: var(--radius-s); }
+.okit-overview-jump .setting-item-control { flex: 0 0 auto; gap: var(--size-4-2); }
+.okit-overview-value { color: var(--text-muted); font-size: var(--font-ui-small); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.okit-overview-chevron { display: flex; color: var(--text-muted); }
+.okit-overview-jump .okit-status-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
+.setting-item.okit-overview-jump { align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump { flex-direction: row; align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-info { flex: 1 1 0; min-width: 0; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-control { width: auto; justify-content: flex-end; }
 .okit-setting-status-host { flex-wrap: wrap; }
 .okit-setting-status-host > .setting-item-info { flex: 1 1 0; }
 .okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }

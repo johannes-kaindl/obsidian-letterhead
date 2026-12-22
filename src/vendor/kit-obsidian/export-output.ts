@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ziel der Ausgabe, Schreiber (Welle 36, h2b, Bestellung 13 der Design-Linie hypertext; gehoben aus epub-exporter@e6f3a42 `src/obsidian/output.ts` `writeEpub`).
 //
 // Nimmt Bytes, einen Basisnamen und eines der vier Ziele (`OutputDestination`, reiner Teil in `src/pure/output-target.ts`) und schreibt:
@@ -16,8 +16,11 @@
 // `{ ok: false, cancelled: true }`. `resolveExportPath` löst denselben Pfad ohne Schreiben auf (paperize fragt vor dem Rendern).
 // Der Baustein zeigt selbst nichts an: der Träger rief hier `new Notice(…)` mit seinem Text; das Ergebnis trägt `path` und `replaced`, der Aufrufer zeigt, was er will. Schreibt `share` etwas, zeigt `shareExport`
 // seine Meldungen (Fertig, Fehler) selbst, wie bisher.
+// Offene Blätter (gemessen 1.15.1, Pilot `export-ersetzen-offen`): der Weg tauscht per `rename`, das Blatt folgt der Datei nach `.prev` und wird beim Entfernen zu einem leeren Tab. `writeExportOutput` merkt sich deshalb
+// vor dem Ersetzen die Blätter auf dem Zielpfad und öffnet darin danach wieder dieselbe Ansicht. Nicht über `vault.modifyBinary`: das schriebe in die Zieldatei und gäbe die Abbruchsicherheit auf.
+// `.md` und `.canvas` lehnt der Schreiber in den Vault-Zielen mit `{ ok: false }` ab (Grund am Prüfpunkt); `share` geht in einen versteckten Ordner ohne Blatt und bleibt frei.
 // Wirft nie: ein Fehler des Adapters kommt als `{ ok: false, message }`; die Zieldatei ist dann unberührt oder die alte Fassung liegt vollständig vor (Weg und Abbruchpunkte: `replace-file-safely.ts`).
-import type { App } from "obsidian";
+import type { App, ViewState, Workspace, WorkspaceLeaf } from "obsidian";
 import { firstFreeNameAsync } from "../kit/filename-policy";
 import { errorMessage } from "../kit/error-message";
 import { outputFileName, resolveOutputPath, type OutputDestination } from "../kit/output-target";
@@ -55,11 +58,55 @@ export type ExportOutputResult =
   | { ok: true; destination: "share"; share: ShareExportResult }
   | { ok: false; message: string; cancelled?: true };
 
+/** Die Tab-Gruppe eines Blatts, soweit der Weg sie braucht. */
+type LeafGroup = { children?: unknown[]; containerEl?: HTMLElement };
+
+/** Merkt die Blätter, die `path` zeigen (auch Hintergrund-Tabs und Popouts); die Rückgabe öffnet darin wieder dieselbe Ansicht. Ein leer gewordenes Blatt neben weiteren Tabs entfernt Obsidian aus der Gruppe
+ *  (gemessen 1.15.1): es entsteht dann an seiner Stelle neu. Was vorn lag, liegt danach wieder vorn. Ohne `workspace` (Tests, kein Fenster) ohne Wirkung. */
+function keepLeavesOn(app: App, path: string): () => Promise<void> {
+  const workspace = (app as Partial<App>).workspace;
+  const held: { leaf: WorkspaceLeaf; state: ViewState; eState: unknown; shown: boolean; group: LeafGroup | undefined; index: number }[] = [];
+  // Das Merken ist Komfort: wirft ein fremder View-Typ, wird ohne Wiederöffnen geschrieben statt gar nicht.
+  try {
+    workspace?.iterateAllLeaves((leaf) => {
+      const state = leaf.getViewState();
+      if (state.state?.file !== path) return;
+      const group = leaf.parent as unknown as LeafGroup | undefined;
+      held.push({ leaf, state, eState: leaf.getEphemeralState() as unknown, shown: leaf.view.containerEl.isShown(), group, index: Math.max(0, group?.children?.indexOf(leaf) ?? 0) });
+    });
+  } catch {
+    held.length = 0;
+  }
+  return async () => {
+    if (workspace === undefined) return;
+    const front: WorkspaceLeaf[] = [];
+    for (const { leaf: before, state, eState, shown, group, index } of [...held].sort((a, b) => a.index - b.index)) {
+      // Ein Blatt, das sich nicht wieder öffnen lässt, darf den geschriebenen Export nicht als gescheitert melden.
+      try {
+        let leaf = before;
+        if (!leaf.view.containerEl.isConnected) {
+          leaf = group?.containerEl?.isConnected === true
+            ? workspace.createLeafInParent(group as unknown as Parameters<Workspace["createLeafInParent"]>[0], Math.min(index, group.children?.length ?? 0))
+            : workspace.getLeaf("tab");
+        }
+        if (leaf.getViewState().state?.file !== path) await leaf.setViewState({ ...state, active: false }, eState);
+        if (shown) front.push(leaf);
+      } catch { /* bleibt zu */ }
+    }
+    // Erst am Ende: jedes Wiederöffnen kann den vorderen Tab seiner Gruppe wechseln.
+    for (const leaf of front) {
+      try { await workspace.revealLeaf(leaf); } catch { /* bleibt hinten */ }
+    }
+  };
+}
+
 /** Versuche, einen freien, reservierbaren Pfad zu bekommen, bevor aufgegeben wird (jeder Fehlversuch heißt: ein anderer Export war schneller). */
 const RESERVE_TRIES = 50;
 const VERSION_LIMIT = 10_000;
 
 export interface ResolvedExportPath { path: string | null; baseName: string; exists: boolean }
+
+const isDocumentPath = (path: string): boolean => /\.(md|canvas)$/i.test(path);
 
 /** Der Stamm eines Dateinamens ohne Endung, aus einem Pfad. */
 function stemOf(path: string, extension: string): string {
@@ -95,6 +142,7 @@ async function choose(o: ExportOutputOptions, taken: (p: string) => Promise<bool
  *  Aufruffehler (`version` ohne `nameFor`, eine Endung, die keine ist): der Aufrufer fragt vor dem Rendern und fängt das dort. */
 export async function resolveExportPath(app: App, o: ExportOutputOptions): Promise<ResolvedExportPath> {
   if (o.destination === "share") return { path: null, baseName: o.baseName, exists: false };
+  if (isDocumentPath(o.extension) || (o.destination === "attachmentFolder" && isDocumentPath(o.attachmentPath))) throw new Error("Eine Notiz oder ein Canvas ist kein Exportziel (`.md`, `.canvas`).");
   const adapter = app.vault.adapter;
   const taken = async (p: string): Promise<boolean> => pathReserved(app, p) !== null || (await adapter.exists(p));
   const { path, baseName } = await choose(o, taken);
@@ -112,6 +160,9 @@ export async function writeExportOutput(app: App, bytes: Uint8Array, o: ExportOu
       if (result.outcome === "failed") return { ok: false, message: errorMessage(result.error) };
       return { ok: true, destination: "share", share: result };
     }
+    // Notizen und Canvas werden nie ersetzt (Opus-Review W48): ein offenes Blatt hält die letzten Eingaben noch ungespeichert, der Tausch legte sie in `.prev` ab und verwarf sie. Wer eine Notiz schreibt, nimmt `vault.modify`.
+    const wanted = resolveOutputPath(o.destination, o);
+    if (isDocumentPath(o.extension) || (wanted !== null && isDocumentPath(wanted))) return { ok: false, message: "Eine Notiz oder ein Canvas ist kein Exportziel (`.md`, `.canvas`)." };
     const adapter = app.vault.adapter;
     const taken = async (p: string): Promise<boolean> => pathReserved(app, p) !== null || (await adapter.exists(p));
     let chosen: { path: string; baseName: string } | null = null;
@@ -140,7 +191,10 @@ export async function writeExportOutput(app: App, bytes: Uint8Array, o: ExportOu
       chosen = c;
     }
     const replaced = await adapter.exists(chosen.path);
+    const reopen = replaced ? keepLeavesOn(app, chosen.path) : null;
     const written = await replaceFileSafely(adapter, chosen.path, bytes);
+    // Nur nach Erfolg: sonst lenkte das Wiederöffnen ein Blatt, das der `.prev` gefolgt ist, auf einen Pfad ohne Datei.
+    if (written.ok) await reopen?.();
     if (!written.ok) return { ok: false, message: written.message };
     return { ok: true, destination: o.destination, path: chosen.path, replaced, baseName: chosen.baseName };
   } catch (e) {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF output — hand the finished PDF bytes to the configured target.
  *
@@ -16,7 +16,7 @@ import { t, getLang } from '../strings';
 import type { OutputDestination } from '../../../kit/output-target';
 import { resolveExportPath, writeExportOutput, type ExportOutputOptions } from '../../../kit-obsidian/export-output';
 import {
-  shareFile, SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN, type ShareExportStrings,
+  shareExportStrings, shareFile,
 } from '../../../kit-obsidian/share-export';
 
 /* Hidden scratch dir for the transient share export. */
@@ -25,12 +25,6 @@ const PDF_MIME = 'application/pdf';
 const EXTENSION = '.pdf';
 /* A name that sanitizing leaves empty still gets a file. */
 const FALLBACK_NAME = 'Brief';
-
-/** Kit strings per UI language, with letterhead's own failure notice. */
-function shareStrings(): ShareExportStrings {
-  const kit = getLang() === 'de' ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
-  return { ...kit, failed: t('notice_share_failed') };
-}
 
 /** Where an exported letter goes, as stored in the settings (spec A2). */
 export type OutputMode = 'nextToNote' | 'attachmentFolder' | 'customFolder' | 'share';
@@ -70,7 +64,7 @@ function exportOptions(mode: OutputMode, opts: WritePdfOptions): ExportOutputOpt
   return {
     destination: DESTINATION[mode], baseName: opts.baseName, extension: EXTENSION, mime: PDF_MIME,
     noteDir: opts.noteDir, customFolder: opts.customFolder, attachmentPath: opts.attachmentPath,
-    fallbackName: FALLBACK_NAME, ifExists: 'number', share: { dir: EXPORT_DIR, strings: shareStrings() },
+    fallbackName: FALLBACK_NAME, ifExists: 'number', share: { dir: EXPORT_DIR, strings: shareExportStrings(getLang(), { failed: t('notice_share_failed') }) },
   };
 }
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for
@@ -34,6 +34,7 @@
 
 import { Modal, Notice, type App } from 'obsidian';
 import { esc, escLines, normStil, toLines } from '../core/frontmatter';
+import { printViaFrame } from '../../../kit-obsidian/print-frame';
 import { CSP_PRINT_WEBVIEW } from '../../../kit/csp';
 import { CALLOUT_ALIASES, CALLOUT_COLORS, calloutColor } from '../../../kit/pdf/callout-kinds';
 import {
@@ -459,90 +460,13 @@ export function buildLetterHtml(m: LetterHtmlModel, s: LetterheadSettings, bodyH
  *  doPrint — main.js.reference:1226-1258 (was a plugin method)
  * ------------------------------------------------------------------ */
 
-/** Class of the hidden print frame. Doubles as the styles.css hook that parks
- *  the frame off-screen — the community store forbids inline style assignment. */
-export const PRINT_FRAME_CLASS = 'letterhead-print-frame';
-
-/* The letter is printed from inside its own iframe rather than from Obsidian's
-   document. The old approach — inject a <style> into document.head, write the
-   letter into document.body via innerHTML, then hide every sibling with
-   `body > *:not(#briefkopf-print-root){display:none}` — failed the 1.4.0 store
-   review on two counts (no-forbidden-elements, no-unsanitized/property).
-
-   The iframe is strictly better, not merely compliant: the user's free-form
-   `customCss` can no longer leak into the running app, no display:none hack is
-   needed because the frame contains nothing but the letter, and printing waits
-   for the frame's `load` event, so embedded images (the logo arrives as a data:
-   URL) are guaranteed to be laid out — the previous 150 ms timeout only hoped
-   for that. The document shape comes from `buildStandaloneDoc`, which iOS used
-   for its share export until 1.4.0 dropped that path; since then this is its
-   only caller.
-
-   DESKTOP ONLY. On iOS an iframe print() targets the parent document — mobile
-   goes through exportNote and must never reach doPrint. The single caller in
-   main.ts (printLetter, command print-letter) is gated on Platform.isDesktopApp; keep it that way (see .claude/rules/export-und-druck.md). */
-/* Cleanup of the print currently in flight. A second print must finish the
-   first one properly instead of just dropping its frame: otherwise the second
-   run captures the FIRST run's filename as the title to restore, and the first
-   run's 60 s safety net later resets the title in the middle of the second
-   print. */
-let activeCleanup: (() => void) | null = null;
-
+/* The letter is printed from inside its own hidden frame, never from Obsidian's document (store review 1.4.0: no-forbidden-elements,
+   no-unsanitized/property). Frame, title swap (the dialog proposes the window title as the filename), safety net and second-print
+   handling are the kit's `printViaFrame`. DESKTOP ONLY: mobile goes through exportNote and must never reach doPrint; the single caller
+   (printLetter, command print-letter) is gated on Platform.isDesktopApp (see .claude/rules/export-und-druck.md). */
 /** @returns a cancel function that restores the title and drops the frame. */
 export function doPrint(letterHtml: string, css: string, filename?: string): () => void {
-  if (activeCleanup) activeCleanup();
-  /* activeDocument statt document (obsidianmd/prefer-active-doc): ein Popout-Fenster hat sein
-     eigenes Dokument. Einmal gegriffen, damit Titel-Tausch, Rahmen und Wiederherstellung am
-     selben Dokument hängen, auch wenn das aktive Fenster während des Drucks wechselt. */
-  const doc = activeDocument;
-  // safety net for frames left behind by a previous plugin load
-  const stale = doc.querySelector(`iframe.${PRINT_FRAME_CLASS}`);
-  if (stale) stale.remove();
-
-  /* createEl (Obsidian-Global) statt document.createElement — obsidianmd/prefer-create-el.
-     do-print.test.ts läuft unter happy-dom, wo dieses Global fehlt; es wird dort über den
-     Referenz-Shim tests/setup/dom-shim.ts bereitgestellt (echte createElement-Semantik, die
-     Tests prüfen weiterhin das reale DOM, nicht den Shim). */
-  const frame = createEl('iframe', { cls: PRINT_FRAME_CLASS });
-  // allow-same-origin: we need contentWindow to print. allow-modals: print() is modal.
-  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
-  frame.srcdoc = buildStandaloneDoc(letterHtml, css);
-
-  /* The dialog's proposed filename is the TOP-LEVEL window title — not the
-     printed document's <title>, which is why buildStandaloneDoc's "Brief" never
-     showed up. Swapping Obsidian's title for the duration of the print is the
-     only lever the platform offers. Restored in cleanup(), which is idempotent
-     and also runs from the 60 s safety net, so the app title cannot stay stuck. */
-  const previousTitle = doc.title;
-  if (filename) doc.title = filename;
-
-  let done = false;
-  const cleanup = (): void => {
-    if (done) return;
-    done = true;
-    if (filename) doc.title = previousTitle;
-    frame.remove();
-    if (activeCleanup === cleanup) activeCleanup = null;
-  };
-  activeCleanup = cleanup;
-
-  frame.addEventListener('load', () => {
-    try {
-      const win = frame.contentWindow;
-      if (!win) throw new Error('print frame has no content window');
-      win.addEventListener('afterprint', cleanup);
-      win.focus();
-      win.print();
-    } catch {
-      new Notice(t('notice_print_failed'));
-      cleanup();
-    }
-  });
-
-  doc.body.appendChild(frame);
-  // safety net for platforms that never fire 'afterprint' (some iOS cases)
-  window.setTimeout(cleanup, 60000);
-  return cleanup;
+  return printViaFrame(buildStandaloneDoc(letterHtml, css), { filename, onError: () => { new Notice(t('notice_print_failed')); } });
 }
 
 /* ------------------------------------------------------------------ *

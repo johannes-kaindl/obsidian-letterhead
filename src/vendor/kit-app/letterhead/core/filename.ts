@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Configurable filename scheme for exported / printed letters.
  *  Pure: no obsidian import (check:pure).
@@ -23,6 +23,7 @@
  * ------------------------------------------------------------------ */
 
 import { buildFilename as fillTemplate, clipText, sanitizeFilename, type FilenameOptions } from '../../../kit/filename-template';
+import { isCalendarDay, parseDayFirst } from '../../../kit/iso-date';
 import { localDate } from '../../../kit/local-stamp';
 
 /** Kit-side sanitizer, re-exported so callers and tests keep one import. Its
@@ -50,7 +51,7 @@ export const PLACEHOLDER_ALIASES: Readonly<Record<string, string>> = {
   notiz: 'note', datum: 'date', datum_lang: 'date_long', empfaenger: 'recipient', betreff: 'subject', unserzeichen: 'reference',
 };
 
-/** Raw frontmatter date → `YYYY-MM-DD`, or '' if it is not a date.
+/** Raw frontmatter date → `YYYY-MM-DD`, or '' if it is not a day of the calendar.
  *
  *  Filenames sort lexically, so the letter's display date ("9.6.2026") sorts
  *  terribly while ISO sorts by date in any file manager. The spec originally
@@ -58,24 +59,14 @@ export const PLACEHOLDER_ALIASES: Readonly<Record<string, string>> = {
  *  this does not format a date, it NORMALISES the frontmatter value. The
  *  display date stays reachable as {datum_lang}. */
 export function isoDate(raw: unknown): string {
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  const fromDate = (d: Date): string => (isNaN(d.getTime()) ? '' : localDate(d));
-
-  if (raw instanceof Date) return fromDate(raw);
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? '' : localDate(raw);
   if (typeof raw !== 'string') return '';
   const s = raw.trim();
-  if (!s) return '';
-
-  // Already ISO (with or without a time part) — take it verbatim, no Date round
-  // trip, which would shift the day for timezones behind UTC.
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s]|$)/.exec(s);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-
+  // Already ISO (with or without a time part): the day is taken verbatim, no `Date` round trip, which would shift it behind UTC.
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:[T\s]|$)/.exec(s)?.[1];
+  if (iso !== undefined) return isCalendarDay(iso) ? iso : '';
   // German day-first form, as a hand-typed frontmatter date may carry it.
-  const de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
-  if (de) return `${de[3]}-${pad(Number(de[2]))}-${pad(Number(de[1]))}`;
-
-  return '';
+  return parseDayFirst(s) ?? '';
 }
 
 export interface FilenameValues {

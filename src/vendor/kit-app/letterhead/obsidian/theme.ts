@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
-import { readExportTheme, type ExportTheme, type ExportThemeProblem } from "../../../kit-obsidian/theme-export";
+import { readExportTheme, type ExportTheme } from "../../../kit-obsidian/theme-export";
 import { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
 import { t } from "../strings";
 import { letterThemeTokens } from "../core/letter-theme";
@@ -27,8 +27,8 @@ export function letterThemeStore(app: App, settings: () => LetterheadSettings): 
 
 /** Das Theme eines Briefs; `frontmatter` ist das der Notiz. „Keine Farben“ wird nur gemeldet, wenn keine Seite welche gibt: ein Brief liest eine Seite. */
 export async function readLetterTheme(app: App, settings: LetterheadSettings, frontmatter: Record<string, unknown>): Promise<ExportTheme> {
-  const theme = await readExportTheme(letterThemeStore(app, () => settings), { frontmatter, ownKey: LETTER_THEME_FRONTMATTER, setting: settings.letterTheme });
-  const colored = letterThemeTokens(theme.values, "screen").colorText !== undefined;
-  theme.problems = theme.problems.flatMap((p): ExportThemeProblem[] => (p.kind !== "no-colors" ? [p] : colored ? [] : [{ ...p, variants: ["light" as const] }]));
-  return theme;
+  return readExportTheme(letterThemeStore(app, () => settings), { frontmatter, ownKey: LETTER_THEME_FRONTMATTER, setting: settings.letterTheme }, {
+    // Ein Brief liest nur eine Seite: gemeldet wird allein „light“, und nur, wenn keine Seite eine Textfarbe gibt.
+    hasColors: (values, variant) => variant !== "light" || letterThemeTokens(values, "screen").colorText !== undefined,
+  });
 }

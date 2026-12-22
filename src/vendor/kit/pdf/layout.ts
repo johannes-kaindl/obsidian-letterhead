@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/layout.ts
 import { mmToPt, pageSizePt, hexToRgb01 } from './geometry';
 import { calloutColor } from './callout-kinds';
@@ -265,8 +265,9 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   const imageSizePt = (b: Extract<Block, { type: 'image' }>, indentPt = 0): { wPt: number; hPt: number } => {
     const maxW = (curWidth() - indentPt) * (options.image.maxWidthPct / 100);
     const ratio = b.hPx / Math.max(1, b.wPx);
-    let wPt = Math.min(maxW, mmToPt(b.wPx * 0.264583)); // px→mm at 96dpi as a natural cap
-    if (wPt < mmToPt(10)) wPt = maxW; // tiny natural size → fill available width
+    // A width asked for in the note wins over the natural size (also upwards, as in the browser); the text width stays the limit.
+    let wPt = Math.min(maxW, mmToPt((b.widthPx || b.wPx) * 0.264583)); // px→mm at 96dpi as a natural cap
+    if (!b.widthPx && wPt < mmToPt(10)) wPt = maxW; // tiny natural size → fill available width
     let hPt = wPt * ratio;
     const maxH = (topYFirst - bottomY) * 0.9;
     if (hPt > maxH) { hPt = maxH; wPt = hPt / ratio; }

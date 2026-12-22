@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -59,6 +59,8 @@ import { peekAttachmentPath } from '../../../kit-obsidian/attachment-path';
 import { errorMessage } from '../../../kit/error-message';
 import type { CliRegistration } from '../../../kit-obsidian/cli-actions';
 import { t, getLang } from '../strings';
+import { refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
+import type { PluginSettingTab } from "obsidian";
 
 /* Width of the letter body (210 mm minus the 25 mm and 20 mm margins), in CSS pixels: diagrams are sized as they print. */
 const BODY_WIDTH_PX = 624;
@@ -146,6 +148,8 @@ export interface LetterExport {
 export class LetterheadApp {
   app: App;
   declare settings: LetterheadSettings;
+  /** Die Einstellungsseite, gesetzt von `mountLetterhead`. */
+  settingTab: PluginSettingTab | null = null;
   /** The Kit print module; replaceable so a test or the smoke driver can stand in for the <webview>. */
   desktopPrint: typeof printHtmlToPdf = printHtmlToPdf;
   /** What the registration at the Obsidian CLI came to (`mountLetterhead`). */
@@ -200,7 +204,17 @@ export class LetterheadApp {
   }
 
   async loadSettings(): Promise<void> {
-    const data = ((await this.plugin.loadData()) || {}) as Partial<LetterheadSettings> & Record<string, unknown>;
+    if (this.readSettings(((await this.plugin.loadData()) || {}) as Partial<LetterheadSettings> & Record<string, unknown>)) await this.plugin.saveData(this.settings);
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start, ohne zu speichern. */
+  reloadSettings(stored: Record<string, unknown>): void {
+    this.readSettings(stored);
+    if (this.settingTab) refreshSettingsTab(this.settingTab);
+  }
+
+  /** Vorgaben und Migrationen auf das Gespeicherte; `true`, wenn eine Migration etwas umgeschrieben hat. */
+  private readSettings(data: Partial<LetterheadSettings> & Record<string, unknown>): boolean {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
     this.settings.sender = Object.assign({}, DEFAULT_SETTINGS.sender, (data.sender as object) || {});
     /* Migration <= 1.0.0: the "Bezugszeichenzeile" toggle became the
@@ -259,7 +273,7 @@ export class LetterheadApp {
         (typeof this.settings.customCss === 'string' && this.settings.customCss.includes('Briefkopf – CSS-Preset'))) {
       if (this.settings.customCss !== PRESET_STYLESHEET) { this.settings.customCss = PRESET_STYLESHEET; migrated = true; }
     }
-    if (migrated) await this.plugin.saveData(this.settings);
+    return migrated;
   }
 
   async saveSettings(): Promise<void> { await this.plugin.saveData(this.settings); }

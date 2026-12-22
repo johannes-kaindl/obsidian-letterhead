@@ -1,8 +1,10 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { App } from "obsidian";
 import { errorMessage } from "../kit/error-message";
 import { parseCssRules, type CssRule } from "../kit/css-rules";
 import { checkThemeCss } from "../kit/theme-css-check";
 import { readThemeVars } from "../kit/theme-vars";
+import { fnv1a32Hex } from "../kit/fnv1a";
 import type { ThemeValues, ThemeVariant } from "../kit/theme-roles";
 
 /** Theme-Werte als `ThemeValues` (code-kit `theme-roles`, `print-profile` lesen sie weiter). Baustein 3 der Theme-Quelle (Runde C, Welle 42). Welches Theme, entscheidet der
@@ -22,6 +24,16 @@ import type { ThemeValues, ThemeVariant } from "../kit/theme-roles";
  *  {@link THEME_PROBE_MAX_OWN_NAMES} weitere (die am `body` deklarierten des Themes zuerst). Die Farben werden in Portionen ausgewertet, die Prüf-Spans in einem Schattenbaum:
  *  unter Obsidians Body-Klassen wächst ein einzelner großer Behälter quadratisch (20 000 Farben: 1250 ms statt 173 ms). Echte Themes (Standard, Minimal, Things): längster Wert
  *  290 Zeichen, zusammen rund 17 000, höchstens 173 eigene Namen.
+ *
+ *  **Absturzsperre** (nur mit {@link ActiveThemeProbeOptions.app}). Ein Selektor, der die angehängten Behälter trifft (etwa `body > div:not([class]):empty` mit langer `var()`-Kette), kann den
+ *  Renderer beim Lesen abstürzen oder hängen lassen; ein Verbraucher, der beim Start liest, liefe dann in eine Schleife. Vor dem Lesen steht deshalb eine Marke im lokalen Speicher des Vaults
+ *  (Länge und Prüfsumme des Theme-Textes), danach wird sie entfernt. Steht sie beim nächsten Aufruf für denselben Text noch da, wird das Fenster nicht gelesen: es gilt der Rückfall mit Hinweis,
+ *  bis sich der Theme-Text ändert. Grenzen: ein Absturz, den nur ein Snippet auslöst, sperrt ebenfalls bis zum nächsten Theme-Wechsel; wer dazwischen ein anderes Theme liest, verliert die
+ *  Marke und stürzt beim Zurückwechseln noch einmal ab. Ohne `app` (oder mit werfendem Speicher) wird ungesichert gelesen.
+ *  Gemessen (1.15.1): mit einem Theme, das beim Lesen hängt, und SIGKILL der ganzen App nach 3, 8 und 30 s steht die Marke beim Neustart, der Rückfall kommt in 31–42 ms (Welle 47); ein abgestürzter Renderer
+ *  verliert sie nicht, auch direkt nach dem Setzen (Welle 48). **Verloren geht sie, wenn die ganze App binnen etwa einer Sekunde nach dem Setzen endet** (SIGKILL nach 100, 300 und 1000 ms: fort): `localStorage` schreibt
+ *  verzögert auf die Platte. Hingenommen, weil Theme-CSS nur den Renderer trifft, nicht den Prozess, der den Speicher hält. Eine Datei im Vault hielte auch dann, bei jedem Lesen um den Preis eines Schreibens in den
+ *  Konfigurationsordner.
  *
  *  **Rückfall im Fenster:** kein Wert, keine einzige der Variablen, die das Theme selbst mit festem Wert am `body` deklariert, oder das Summenbudget ist überschritten.
  *
@@ -206,6 +218,18 @@ export function probeThemeCss(css: string, _options: ThemeProbeOptions): Promise
 export interface ActiveThemeProbeOptions extends ThemeProbeOptions {
   /** Der Text des aktiven Themes (`""` oder weggelassen beim Standard): `raw`, Befunde und Rückfall. */
   css?: string;
+  /** Für die Absturzsperre (siehe Modulkopf); ohne `app` wird ungesichert gelesen. */
+  app?: Pick<App, "loadLocalStorage" | "saveLocalStorage">;
+}
+
+const CRASH_MARK_KEY = "obsidian-kit:theme-probe-mark";
+const STUCK = "the last reading from the window did not finish (crash or freeze); not evaluated until the theme changes";
+
+function loadMark(app: ActiveThemeProbeOptions["app"]): unknown {
+  try { return app?.loadLocalStorage(CRASH_MARK_KEY) as unknown; } catch { return null; }
+}
+function saveMark(app: ActiveThemeProbeOptions["app"], value: string | null): void {
+  try { app?.saveLocalStorage(CRASH_MARK_KEY, value); } catch { /* ohne Speicher keine Sperre */ }
 }
 
 /** Das aktive Theme: die laufende Variante aus dem Fenster, die andere aus den Deklarationen; siehe Modulkopf. Wirft nie. */
@@ -219,14 +243,20 @@ export function probeActiveTheme(options: ActiveThemeProbeOptions): Promise<Prob
     light: new Map(), dark: new Map(), ...(css !== "" ? { raw: css } : {}), findings: checkThemeCss(css),
     evaluation: { light: "window", dark: "window" }, problems: [],
   };
+  const mark = `${css.length}:${fnv1a32Hex(css)}`;
   try {
+    if (loadMark(options.app) === mark) throw new Error(STUCK);
+    saveMark(options.app, mark);
     const names = customPropertyNames([...allSheetTexts(doc), css]);
     for (const [name] of inlineEntries(doc.body, (n) => n.startsWith("--") && SAFE_NAME.test(n))) names.add(name);
     const base = readBaseStylesheet(doc);
     const plan = planRead(names, base === null ? new Set<string>() : customPropertyNames([base]), declared);
     out.problems.push(...plan.problems);
     out[now] = readVariant(doc, plan, now, "window", out.problems);
+    saveMark(options.app, null);
   } catch (e) {
+    // Ein gefangener Fehler ist kein Absturz: die eigene Marke weg, die eines früheren Absturzes bleibt.
+    if (errorMessage(e) !== STUCK) saveMark(options.app, null);
     out[now] = declared[now];
     out.evaluation[now] = "declarations";
     out.problems.push(`${now}: ${errorMessage(e)}`);

@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { Notice, type App } from "obsidian";
+// vendored from obsidian-kit@0.160.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { Notice, Platform, type App } from "obsidian";
 import { confirmAction } from "./confirm";
 import { baseName, isPathSegment } from "../kit/rel-path";
 import { runExclusive } from "../kit/run-exclusive";
@@ -63,6 +63,12 @@ export const SHARE_EXPORT_STRINGS_DE: ShareExportStrings = {
     keep: "Behalten",
   },
 };
+
+/** Die Kit-Texte zur Sprache; `overrides` für einzelne Texte des Plugins (epub-exporter setzt `done`, letterhead `failed`).
+ *  @example shareExport(app, bytes, { dir, fileName, mime, strings: shareExportStrings(getLang(), { done: t("ready") }) }); */
+export function shareExportStrings(lang: "en" | "de", overrides: Partial<ShareExportStrings> = {}): ShareExportStrings {
+  return { ...(lang === "de" ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN), ...overrides };
+}
 
 export interface ShareExportOptions {
   /** Versteckter Ordner direkt im Vault, z. B. `.epub-export`. */
@@ -164,6 +170,29 @@ export async function shareFile(app: App, bytes: Uint8Array, fileName: string, m
     return "opened";
   }
   return "stored";
+}
+
+/** Öffnet die Datei am Vault-Pfad mit der Standard-App des Systems. `true`, wenn die App gerufen wurde; `false`, wenn es die Funktion nicht gibt oder
+ *  sie scheiterte (paperize schluckte den Fehler, hypertext-exporter nicht: der Wahrheitswert deckt beides, wer melden will, meldet auf `false`). */
+export async function openWithDefaultApp(app: App, path: string): Promise<boolean> {
+  const open = (app as unknown as AppWithDefaultApp).openWithDefaultApp;
+  if (typeof open !== "function") return false;
+  try {
+    await open.call(app, path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Eine vorhandene Vault-Datei öffnen: am Handy das Teilen-Blatt (`shareFile`), am Desktop die Standard-App. Träger: hypertext-exporter
+ *  `obsidian/export-actions.ts` (`openFile`). Wirft, wenn die Datei am Handy nicht zu lesen ist. */
+export async function openOrShareFile(app: App, path: string, mime: string): Promise<"shared" | "dismissed" | "opened" | "stored"> {
+  if (Platform.isMobile) {
+    const bytes = new Uint8Array(await app.vault.adapter.readBinary(path));
+    return shareFile(app, bytes, baseName(path), mime, path);
+  }
+  return (await openWithDefaultApp(app, path)) ? "opened" : "stored";
 }
 
 /** Schreibt `bytes` in `<dir>/<fileName>` (vorher den Ordner leeren, siehe `clearExportDir`) und übergibt sie dem System. */

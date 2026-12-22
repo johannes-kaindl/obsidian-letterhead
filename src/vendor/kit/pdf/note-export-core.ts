@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, reiner Teil (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/core/desktop-print.ts`, `prepare.ts`, `frontmatter.ts`, `filename.ts`).
 //
 // Was hier steht, gilt für jeden Exporter, der eine Notiz als PDF druckt: die zwei Profile des Desktop-Wegs (Papier, wie in Obsidian), das CSS nach dem gesammelten Theme-CSS (Rücksetzung, Profil, Pfeilsymbol,
@@ -273,12 +273,15 @@ export function hasVersionPlaceholder(template: string): boolean {
   return /\{version\}/.test(template);
 }
 
+/** Die Optionen, mit denen {@link buildFilename} rechnet; eine Vorschau mit denselben Optionen zeigt, was der Export schreibt (`lastResort` folgt beim Export der Oberflächensprache). */
+export const NOTE_FILENAME_OPTIONS = { fallbacks: [DEFAULT_FILENAME_TEMPLATE], lastResort: "Document" };
+
 /** Löst das Schema auf und bereinigt das Ergebnis. Unbekannte Platzhalter bleiben stehen, damit ein Tippfehler sichtbar wird. Ein leeres oder weg-bereinigtes Schema fällt auf den Titel zurück, danach auf
  *  `lastResort` (der Aufrufer reicht ihn in der Oberflächensprache durch) — nie ein leerer Dateiname. Ein ungültiges Zeichen wird zu `_` (Kit-Vorgabe `replace`). */
-export function buildFilename(template: string, v: FilenameValues, lastResort = "Document"): string {
+export function buildFilename(template: string, v: FilenameValues, lastResort = NOTE_FILENAME_OPTIONS.lastResort): string {
   return fillTemplate(
     template,
     { title: v.title, date: v.date, time: v.time, folder: v.folder, version: String(v.version) },
-    { fallbacks: ["{title}"], lastResort },
+    { ...NOTE_FILENAME_OPTIONS, lastResort },
   );
 }

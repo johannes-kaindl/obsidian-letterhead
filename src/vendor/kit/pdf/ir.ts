@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/ir.ts
 // Platform-free intermediate representation — the kit contract.
 export type Align = 'left' | 'center' | 'right';
@@ -37,7 +37,8 @@ export type Block =
   | { type: 'callout'; kind: string; title: Inline[]; blocks: Block[]; collapsed?: boolean }
   | { type: 'code'; lang?: string; text: string }
   | { type: 'table'; header: Cell[]; rows: Cell[][] }
-  | { type: 'image'; data: Uint8Array; wPx: number; hPx: number; alt?: string }
+  // `widthPx` ist die in der Notiz verlangte Breite in CSS-Pixeln (`![[bild.png|180]]`); ohne Angabe fehlt der Schlüssel und das Layout nimmt die natürliche Breite.
+  | { type: 'image'; data: Uint8Array; wPx: number; hPx: number; alt?: string; widthPx?: number }
   | { type: 'hr' }
   | { type: 'metadata'; entries: { key: string; value: string }[] }
   | { type: 'unsupported'; text: string }

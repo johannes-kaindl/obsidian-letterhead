@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead als App im Kit (Welle 41, Umzug obsidian-letterhead): der Einstieg `mountLetterhead(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLetterhead`), `styles.css` (Kopie von
 // `LETTERHEAD_CSS`) und Doku; alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/letterhead/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
 //
@@ -15,6 +15,7 @@ import { LetterheadSettingTab } from "./obsidian/settings-tab";
 import { registerLetterheadCli } from "./obsidian/cli";
 import type { LetterheadSettings } from "./core/model";
 import type { printHtmlToPdf } from "../../kit-obsidian/print-to-pdf";
+import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 /** Was `mountLetterhead` am Plugin-Objekt bereitstellt (die Naht für Treiber und Tests). */
 export interface LetterheadSeam {
@@ -27,6 +28,8 @@ export async function mountLetterhead(plugin: Plugin): Promise<LetterheadApp> {
   const app = new LetterheadApp(plugin);
   // Die Sprache vor jedem sichtbaren Text: Obsidian liest Befehlsnamen nur beim Registrieren.
   initPluginLanguage({ strings: { en: LETTERHEAD_STRINGS_EN, de: LETTERHEAD_STRINGS_DE } });
+  // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
   await app.loadSettings();
   Object.defineProperties(plugin, {
     settings: { get: () => app.settings, set: (v: LetterheadSettings) => { app.settings = v; }, configurable: true },
@@ -35,6 +38,7 @@ export async function mountLetterhead(plugin: Plugin): Promise<LetterheadApp> {
   });
   const tab = new LetterheadSettingTab(plugin.app, app);
   plugin.addSettingTab(tab);
+  app.settingTab = tab;
   // The shared output target (Settings Assistant) can change while the tab is open: the rows show the value that applies.
   watchOutputTarget(plugin.app, plugin, () => { refreshSettingsTab(tab); });
 
@@ -53,6 +57,7 @@ export async function mountLetterhead(plugin: Plugin): Promise<LetterheadApp> {
   plugin.addCommand({ id: "open-preview", name: t("cmd_preview"), callback: () => { void app.previewLetter(); } });
   plugin.addCommand({ id: "insert-frontmatter", name: t("cmd_insert_fm"), callback: () => { void app.insertFrontmatterTemplate(); } });
   app.cli = registerLetterheadCli(plugin, app);
+  external.ready();
   return app;
 }
 

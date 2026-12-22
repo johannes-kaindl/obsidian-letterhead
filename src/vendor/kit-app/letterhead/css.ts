@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead — das CSS des Plugins (Welle 41): die eigenen Regeln, danach die Kit-Konstanten der Bausteine, die der Export zeichnet. Das Kit injiziert kein CSS: das Plugin kopiert `LETTERHEAD_CSS` mit Kopf in seine `styles.css`;
 // der Verdrahtungstest des Plugins vergleicht beide. Die eigentliche Brief-Gestaltung entsteht zur Laufzeit in `obsidian/html-engine.ts` und bleibt aus Obsidians CSS heraus.
+import { PRINT_FRAME_CSS } from "../../kit-obsidian/print-frame";
 import { PRINT_TO_PDF_CSS } from "../../kit-obsidian/print-to-pdf";
 import { RENDER_NOTE_CSS } from "../../kit-obsidian/render-note";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
@@ -66,18 +67,6 @@ export const LETTERHEAD_OWN_CSS = `/* Briefkopf – in-app styles only.
 .briefkopf-fm-row span {
   color: var(--text-muted);
 }
-
-/* The print frame holds the letter while the OS print dialog is open. It is
-   parked off-screen rather than hidden with display:none — a display:none frame
-   is not laid out, and some engines then print a blank page. */
-.letterhead-print-frame {
-  position: fixed;
-  left: -9999px;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  border: 0;
-}
 `;
 
 export const LETTERHEAD_CSS: string = [
@@ -88,6 +77,8 @@ export const LETTERHEAD_CSS: string = [
   RENDER_NOTE_CSS.trim(),
   "/* Unsichtbarer Host für den Desktop-Druckweg (Kit: PRINT_TO_PDF_CSS). Kein Selektor „webview“ (Store-Lint). */",
   PRINT_TO_PDF_CSS.trim(),
+  "/* Versteckter Rahmen des Druckdialogs (Kit: PRINT_FRAME_CSS): neben dem Bild, nicht verborgen. */",
+  PRINT_FRAME_CSS.trim(),
   "/* Zeilen „Theme“ der Einstellungen (Kit: THEME_SETTINGS_CSS) mit dem Status-Indikator ihrer Warnzeilen (STATUS_INDICATOR_CSS). */",
   THEME_SETTINGS_CSS.trim(),
   STATUS_INDICATOR_CSS.trim(),

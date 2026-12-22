@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { errorMessage } from "../kit/error-message";
 import type { ThemeCssFinding } from "../kit/theme-css-check";
 import { mapThemeValues, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";
@@ -8,6 +8,10 @@ import type { ThemePickInput, ThemeSourceStore } from "./theme-source-store";
 
 /** Der Weg eines Export-Plugins vom {@link ThemeSourceStore} zu den Werten **eines** Exports (Verbraucher der Theme-Quelle, Runde C, Welle 42): frisch lesen, Theme der Notiz
  *  wählen, Werte holen, Unbrauchbares benennen. Wirft nie: ein Theme darf keinen Export verhindern.
+ *
+ *  **`var()` wird vor dem Paaren aufgelöst** ({@link resolveThemeVar}, nur die Farb-Variablen der Rollen, nur innerhalb der Werte derselben Variante). Die Deklarationen eines nicht
+ *  aktiven Themes stehen unaufgelöst da; ohne diesen Schritt zählte `--background-primary: var(--eigen)` nicht als Farbe und alle Farben fielen weg (Ränder im PDF blieben weiß).
+ *  Was sich nicht auflösen lässt (Ziel nur in Obsidians Grundblock, Zyklus, Grenze), bleibt, wie es steht.
  *
  *  **Farben nur paarweise.** Die Farben einer Variante bleiben nur, wenn sie Grund (`--background-primary`) **und** Text (`--text-normal`) als schreibbaren Wert liefert
  *  (`isSafeThemeValue`); sonst fallen alle Farb-Variablen der Rollen dieser Variante weg. Ein nicht aktives Theme liefert nur wörtliche Deklarationen, oft nur eine der beiden:
@@ -49,6 +53,60 @@ const COLOR_VARIABLES: ReadonlySet<string> = new Set(
   Object.entries(THEME_ROLE_VARIABLES).filter(([role]) => !role.startsWith("font")).flatMap(([, names]) => names as readonly string[]),
 );
 
+/** Verschachtelungstiefe, Zahl der Verweise je Wert und Länge jedes Zwischenergebnisses: zusammen beenden sie Zyklen und das Aufblähen durch doppelte Verweise. */
+const VAR_MAX_DEPTH = 10;
+const VAR_MAX_REFS = 64;
+const VAR_MAX_LENGTH = 1000;
+
+/** Ersetzt jedes `var(--name, rückfall)` in `value` durch den Wert aus `side`, auch innerhalb von Funktionen (`rgb(var(--x))`). Fehlt der Name oder lässt sich sein Wert nicht
+ *  auflösen, gilt der Rückfallwert. `null`, wenn ein Verweis ohne beides bleibt, die Klammern nicht aufgehen oder eine Grenze reißt. Ein Wert ohne `var()` kommt getrimmt zurück.
+ *  Prüft nicht, ob eine Farbe herauskommt. */
+export function resolveThemeVar(side: ReadonlyMap<string, string>, value: string): string | null {
+  let refs = 0;
+  const resolve = (text: string, depth: number): string | null => {
+    if (text.length > VAR_MAX_LENGTH) return null;
+    const open = /var\(/gi;
+    let out = "";
+    let done = 0;
+    for (let m = open.exec(text); m !== null; m = open.exec(text)) {
+      // Kein Lookbehind (iOS vor 16.4): `myvar(` ist kein Verweis.
+      if (m.index > 0 && /[\w-]/.test(text[m.index - 1] ?? "")) continue;
+      let level = 1;
+      let end = open.lastIndex;
+      for (; end < text.length && level > 0; end++) {
+        if (text[end] === "(") level++;
+        else if (text[end] === ")") level--;
+      }
+      const ref = level === 0 ? /^\s*(--[^\s,()]+)\s*(?:,([\s\S]*))?$/.exec(text.slice(open.lastIndex, end - 1)) : null;
+      if (ref === null || depth >= VAR_MAX_DEPTH || ++refs > VAR_MAX_REFS) return null;
+      const [, name = "", fallback] = ref;
+      const target = side.get(name);
+      const found = (target === undefined ? null : resolve(target, depth + 1)) ?? (fallback === undefined ? null : resolve(fallback, depth + 1));
+      if (found === null) return null;
+      out += text.slice(done, m.index) + found;
+      if (out.length > VAR_MAX_LENGTH) return null;
+      done = open.lastIndex = end;
+    }
+    out = (out + text.slice(done)).trim();
+    return out.length > VAR_MAX_LENGTH ? null : out;
+  };
+  return resolve(value, 0);
+}
+
+function withResolvedColors(values: ProbedTheme): ProbedTheme {
+  const out: ProbedTheme = { ...values };
+  for (const variant of VARIANTS) {
+    const side = new Map(values[variant]);
+    for (const name of COLOR_VARIABLES) {
+      const value = values[variant].get(name);
+      const resolved = value === undefined ? null : resolveThemeVar(values[variant], value);
+      if (resolved !== null) side.set(name, resolved);
+    }
+    out[variant] = side;
+  }
+  return out;
+}
+
 const hasPair = (values: ProbedTheme, variant: ThemeVariant): boolean =>
   mapThemeValues(values, { "--pair-background": "background", "--pair-text": "text" }, variant).entries.length === 2;
 
@@ -79,7 +137,13 @@ function withoutPlaceholderFonts(values: ProbedTheme): ProbedTheme {
   return out;
 }
 
-export async function readExportTheme(store: ThemeSourceStore, input: ThemePickInput): Promise<ExportTheme> {
+export interface ReadExportThemeOptions {
+  /** Malt das Plugin diese Variante doch mit eigenen Farben aus den Werten (ein Theme, das die Tokens der Seite selbst setzt), meldet es `true`: die Variante fällt aus dem Befund `no-colors`,
+   *  ohne verbleibende Variante fällt der Befund weg. Träger: hypertext-exporter (je Variante), letterhead (nur „light“ zählt: `v !== "light" || …`), paperize am Desktop (`() => true`). */
+  hasColors?: (values: ProbedTheme, variant: ThemeVariant) => boolean;
+}
+
+export async function readExportTheme(store: ThemeSourceStore, input: ThemePickInput, options: ReadExportThemeOptions = {}): Promise<ExportTheme> {
   // Ein eben installiertes Theme oder eine neue Datei meldet kein Ereignis; scheitert das Lesen, gilt der letzte Stand.
   try { await store.refresh(); } catch { /* der letzte Stand gilt */ }
   const pick = store.pick(input);
@@ -101,8 +165,10 @@ export async function readExportTheme(store: ThemeSourceStore, input: ThemePickI
     problems.push({ kind: "failed", label: choice.label, reason });
     return out;
   }
-  const { values, colorless } = paired(withoutPlaceholderFonts(read));
-  if (colorless.length > 0) problems.push({ kind: "no-colors", label: choice.label, variants: colorless });
+  const { values, colorless } = paired(withResolvedColors(withoutPlaceholderFonts(read)));
+  const { hasColors } = options;
+  const missing = hasColors === undefined ? colorless : colorless.filter((variant) => !hasColors(values, variant));
+  if (missing.length > 0) problems.push({ kind: "no-colors", label: choice.label, variants: missing });
   out.values = values;
   return out;
 }

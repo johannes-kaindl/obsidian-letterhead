@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Setting } from "obsidian";
 import type { App, DropdownComponent, SettingDefinitionRender, SliderComponent } from "obsidian";
 import { debounced } from "../kit/debounce";
@@ -160,8 +160,8 @@ export interface ThemeSettingsOptions {
   store: ThemeSourceStore;
   /** Der eigene Frontmatter-Schlüssel des Plugins (`book-theme` …); er steht in der Beschreibung der Auswahl neben `theme`. */
   ownKey?: string;
-  /** Schlüssel des gewählten Themes; `""` heißt Plugin-Standard. */
-  theme: ThemeSettingField<string>;
+  /** Schlüssel des gewählten Themes; `""` heißt Plugin-Standard. Ohne sie fehlt die Auswahlzeile (etwa ein Plugin, das die Themes selbst anbietet). */
+  theme?: ThemeSettingField<string>;
   /** Eigene Ordner-Einstellung (dieselbe, die der Halter als `folder` liest). */
   folder?: ThemeSettingField<string>;
   print?: ThemeSettingField<ThemePrintProfile>;
@@ -221,14 +221,16 @@ function themeRows(opts: ThemeSettingsOptions): { name: string; desc: string; dr
     void store.refresh().then(() => { repaintChoices(); opts.onThemesChanged?.(); }, () => {});
   };
 
+  const theme = opts.theme;
   const drawTheme = (setting: Setting): void => {
+    if (theme === undefined) return;
     setting.setName(s.themeName).setDesc(themeDesc);
     setting.settingEl.addClass("okit-theme-setting");
     let dropdown: DropdownComponent | null = null;
     let warn: (lines: readonly string[]) => void = () => {};
     const paint = (): void => {
       if (dropdown === null) return;
-      const stored = opts.theme.value();
+      const stored = theme.value();
       const pick = store.pick({ ownKey: "", setting: stored });
       dropdown.selectEl.empty();
       for (const c of store.list()) dropdown.addOption(c.key, choiceLabel(s, c));
@@ -242,7 +244,7 @@ function themeRows(opts: ThemeSettingsOptions): { name: string; desc: string; dr
     setting.addDropdown((d) => {
       dropdown = d;
       d.selectEl.setAttribute("aria-label", s.themeName);
-      d.onChange((v) => { void Promise.resolve(opts.theme.onChange(v)).then(paint, () => {}); });
+      d.onChange((v) => { void Promise.resolve(theme.onChange(v)).then(paint, () => {}); });
     });
     warn = warningBlock(setting);
     paint();
@@ -300,7 +302,7 @@ function themeRows(opts: ThemeSettingsOptions): { name: string; desc: string; dr
   };
 
   return [
-    { name: s.themeName, desc: themeDesc, draw: drawTheme },
+    ...(theme !== undefined ? [{ name: s.themeName, desc: themeDesc, draw: drawTheme }] : []),
     ...(folder !== undefined ? [{ name: s.folderName, desc: s.folderDesc, draw: drawFolder }] : []),
     ...(print !== undefined ? [{ name: s.printName, desc: s.printDesc, draw: drawPrint }] : []),
     ...(css !== undefined ? [{ name: s.cssName, desc: s.cssDesc, draw: drawCss }] : []),
@@ -310,6 +312,11 @@ function themeRows(opts: ThemeSettingsOptions): { name: string; desc: string; dr
 /** Die Zeilen als deklarative Definitionen (Render-Hatch) für Tabs mit `getSettingDefinitions()`; Name und Beschreibung stehen auch an der Definition (Suche). */
 export function themeSettingDefinitions(opts: ThemeSettingsOptions): SettingDefinitionRender[] {
   return themeRows(opts).map((r) => ({ name: r.name, desc: r.desc, render: (setting: Setting) => { r.draw(setting); } }));
+}
+
+/** Nur die Zeile „Themen-Ordner“ (mit dem gemeinsamen Wert und dem Neulesen), für ein Plugin, das Auswahl und Vorschau selbst baut. */
+export function themesFolderSettingDefinition(opts: Pick<ThemeSettingsOptions, "app" | "store" | "onThemesChanged" | "strings"> & { folder: ThemeSettingField<string> }): SettingDefinitionRender {
+  return themeSettingDefinitions({ app: opts.app, store: opts.store, folder: opts.folder, onThemesChanged: opts.onThemesChanged, strings: opts.strings }).at(0)!;
 }
 
 /** Dieselben Zeilen unter `containerEl`, für Orte ohne deklarative Definitionen (Modal, Panel). */

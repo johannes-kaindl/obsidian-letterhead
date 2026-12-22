@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/theme-source-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/theme-source-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App, Component } from "obsidian";
 import { debounced } from "../kit/debounce";
 import { errorMessage } from "../kit/error-message";
@@ -204,8 +204,8 @@ export class ThemeSourceStore {
     if (choice.kind === "folder") return this.probe.css(choice.css, { doc });
     const active = await readActiveTheme(app.vault.adapter, app.vault.configDir);
     const activeCss = active.installed === null ? "" : await app.vault.adapter.read(active.installed.cssPath);
-    if (choice.kind === "active") return this.probe.active({ doc, css: activeCss });
-    if (active.installed?.name === choice.name) return this.probe.active({ doc, css: activeCss });
+    if (choice.kind === "active") return this.probe.active({ doc, css: activeCss, app });
+    if (active.installed?.name === choice.name) return this.probe.active({ doc, css: activeCss, app });
     const theme = findInstalledTheme(this.installed, choice.name);
     if (theme === null) return null;
     return this.probe.css(await app.vault.adapter.read(theme.cssPath), { doc });

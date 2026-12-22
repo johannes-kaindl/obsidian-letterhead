@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -34,6 +34,7 @@ import {
 import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE, FILENAME_OPTIONS } from '../core/filename';
 import { normStil, normSprache } from '../core/frontmatter';
 import { PRESET_STYLESHEET } from './html-engine';
+import { pluginDir } from '../../../kit-obsidian/plugin-dir';
 import { confirmAction } from '../../../kit-obsidian/confirm';
 import { filenameTemplateSettingDefinition } from '../../../kit-obsidian/filename-template-setting';
 import { outputDestinationSettingDefinitions } from '../../../kit-obsidian/output-destination-setting';
@@ -50,7 +51,6 @@ export interface LetterheadSettingTabHost {
   /** The real plugin: Obsidian builds the tab around it. */
   plugin: Plugin;
   settings: LetterheadSettings;
-  manifest: { dir?: string };
   saveSettings(): Promise<void>;
   insertFrontmatterTemplate(): void | Promise<void>;
 }
@@ -229,7 +229,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
     });
     if (!ok) return;
     try {
-      await this.app.vault.adapter.write(`${this.host.manifest.dir ?? ''}/custom-css-backup.css`, s.customCss);
+      await this.app.vault.adapter.write(`${pluginDir(this.host.plugin)}/custom-css-backup.css`, s.customCss);
     } catch {
       new Notice(t('notice_preset_backup_failed'));
       return;

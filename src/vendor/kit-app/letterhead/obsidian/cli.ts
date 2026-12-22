@@ -1,11 +1,12 @@
-// vendored from obsidian-kit@0.149.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
  *  active note, which the commands of the app work on, is no target here. */
 import type { Plugin, TFile } from "obsidian";
 import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
-import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { cliAttachmentPathRefusal, cliDestinationName, cliShareRefusal } from "../../../kit-obsidian/cli-export";
 import { errorMessage } from "../../../kit/error-message";
 import { normInfozeile, normSprache, normStil } from "../core/frontmatter";
 import type { ExportWay, LetterExport, LetterFields, LetterheadApp, PdfEngine } from "./app";
@@ -13,17 +14,6 @@ import { PRESET_STYLESHEET } from "./html-engine";
 import { LETTER_THEME_KEY } from "./theme";
 import { normalizePrintProfile } from "../../../kit-obsidian/theme-settings";
 import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
-import type { OutputMode } from "./output";
-
-const DESTINATIONS: Record<OutputMode, string> = {
-  nextToNote: "beside-note",
-  attachmentFolder: "attachment-folder",
-  customFolder: "custom-folder",
-  share: "share",
-};
-
-const destinationName = (mode: OutputMode): string => DESTINATIONS[mode] ?? cliStateText(String(mode));
-
 /** Where the PDF goes, in words; for the custom folder its path. */
 function outputPlace(app: LetterheadApp): string {
   const mode = app.outputMode();
@@ -38,7 +28,7 @@ function outputPlace(app: LetterheadApp): string {
 export function letterheadCliState(app: LetterheadApp): Record<string, unknown> {
   const s = app.settings;
   return {
-    output_destination: destinationName(app.outputMode()),
+    output_destination: cliDestinationName(app.outputMode()),
     output_place: outputPlace(app),
     layout: cliStateText(String(s.dinForm)),
     style: normStil(s.stil) || "sachlich",
@@ -54,15 +44,9 @@ export function letterheadCliState(app: LetterheadApp): Record<string, unknown> 
   };
 }
 
-const shareRefusal = (): CliActionError => new CliActionError(
-  "refused",
-  'the output destination is "Share / open in another app", which opens a dialog of the system',
-  'Change "Output destination" in the settings of the plugin to a place in the vault.',
-);
-
 /** Everything both halves of an export check before anything else: the output target, the note, whether its properties are known. */
 function exportable(app: LetterheadApp, call: CliCall): { file: TFile; fields: LetterFields } {
-  if (app.outputMode() === "share") throw shareRefusal();
+  if (app.outputMode() === "share") throw cliShareRefusal();
   const file = cliTargetNote(call);
   // Without the metadata of the note the letter would come out with empty fields and still count as done.
   if (app.app.metadataCache.getFileCache(file) === null) {
@@ -79,11 +63,7 @@ async function previewExport(app: LetterheadApp, way: ExportWay, call: CliCall):
   const { file, fields } = exportable(app, call);
   const path = await app.plannedPdfPath(fields);
   if (path === null) {
-    throw new CliActionError(
-      "refused",
-      "the path in the attachment folder cannot be told without Obsidian creating it: the attachment setting cannot be read, or the folder is missing and Obsidian would rewrite the file name",
-      "Run without dry-run, create the attachment folder first, or choose another output target.",
-    );
+    throw cliAttachmentPathRefusal();
   }
   const engine = plannedEngine(app, way);
   const recipientMissing = fields.recipient.length === 0;
@@ -95,7 +75,7 @@ async function previewExport(app: LetterheadApp, way: ExportWay, call: CliCall):
     ],
     effect: "created",
     paths: [path],
-    data: { note: file.path, destination: destinationName(app.outputMode()), engine, recipient_missing: recipientMissing },
+    data: { note: file.path, destination: cliDestinationName(app.outputMode()), engine, recipient_missing: recipientMissing },
   };
 }
 
@@ -127,7 +107,7 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
     effect: "created",
     paths: [path],
     data: {
-      note: file.path, destination: destinationName(app.outputMode()), engine: done.engine,
+      note: file.path, destination: cliDestinationName(app.outputMode()), engine: done.engine,
       ...(done.browserFailure === null ? {} : { browser_failure: done.browserFailure }),
       recipient_missing: done.recipientMissing, logo_missing: done.logoMissing, simplified: done.simplified,
       theme, theme_problems: themeProblems,
@@ -146,7 +126,7 @@ async function plannedFields(app: LetterheadApp, file: TFile): Promise<string[]>
 function insertOutcome(path: string, added: string[], preview: boolean): CliOutcome {
   if (added.length === 0) return { summary: `${path} already has every letter field.`, effect: "unchanged", data: { note: path, added } };
   return {
-    summary: `${preview ? "Would add" : "Added"} ${added.length} letter field${added.length === 1 ? "" : "s"} to the frontmatter of ${path}.`,
+    summary: `${preview ? "Would add" : "Added"} ${cliCount(added.length, "letter field")} to the frontmatter of ${path}.`,
     details: [added.join(", ")],
     effect: "changed",
     paths: [path],

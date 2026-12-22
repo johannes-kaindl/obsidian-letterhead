@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Block, Inline, ListItem, Cell, Align } from './ir';
 import type { ExtractedCode } from './code-blocks';
 
@@ -9,6 +9,10 @@ const isElem = (n: Node) => n.nodeType === 1;
 
 const hasClass = (el: Element, c: string) => ` ${el.getAttribute('class') || ''} `.includes(` ${c} `);
 // A rendered callout: `div.callout` in the preview, `details.callout` after the kit's `foldCallouts` (export). Obsidian 1.15.1 writes `data-callout="<type as written, lower case>"`.
+// A note embed (`![[note]]`) is a span or div that holds whole blocks (title, paragraphs, lists): reading it as inline text glued its title to the first paragraph.
+const isEmbed = (el: Element): boolean => hasClass(el, 'markdown-embed');
+const BLOCK_IN_EMBED = /^(DIV|P|H[1-6]|LI|BLOCKQUOTE|PRE|TR)$/;
+
 const isCallout = (el: Element): boolean => (nameOf(el) === 'DIV' || nameOf(el) === 'DETAILS') && hasClass(el, 'callout');
 const isMathEl = (el: Element) => {
   const nm = nameOf(el);
@@ -110,6 +114,13 @@ function taskMarker(li: Element): string | null {
   return checked ? '[x] ' : '[ ] ';
 }
 
+// The block of one `<img>`; `data` is filled by `resolveImages`. Obsidian writes the width of `![[bild.png|180]]` as the `width` attribute of the
+// image; only a plain positive pixel count is taken over (a percentage or an empty value means nothing here).
+function imageBlock(img: Element): Extract<Block, { type: 'image' }> {
+  const width = img.getAttribute('width') || '';
+  return { type: 'image', data: EMPTY, wPx: 0, hPx: 0, alt: img.getAttribute('alt') || undefined, ...(/^[1-9]\d*$/.test(width) ? { widthPx: Number(width) } : {}) };
+}
+
 // The line decorations of a run as keys that exist only when set, so a document without them yields the same IR as before.
 const decoration = (ctx: { strike?: boolean; underline?: boolean }): { strike?: true; underline?: true } =>
   ({ ...(ctx.strike ? { strike: true as const } : {}), ...(ctx.underline ? { underline: true as const } : {}) });
@@ -117,7 +128,7 @@ const decoration = (ctx: { strike?: boolean; underline?: boolean }): { strike?: 
 // Inline runs (bold/italic/code/link, strike for del/s, underline for ins/u) from an element's descendants. `imageText`: a table
 // cell has no room for an image block, so an image there becomes a visible `[Bild: alt]`
 // run instead of vanishing (paperize-w8, 2026-09-25). Elsewhere images become blocks.
-function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string; strike?: boolean; underline?: boolean }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
+function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string; strike?: boolean; underline?: boolean; embed?: boolean }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
   for (const c of Array.from(node.childNodes || [])) {
     if (isText(c)) {
       const txt = c.textContent || '';
@@ -144,8 +155,14 @@ function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boole
         link: nm === 'A' ? ((c as HTMLAnchorElement).getAttribute('href') || ctx.link) : ctx.link,
         strike: ctx.strike || nm === 'DEL' || nm === 'S',
         underline: ctx.underline || nm === 'INS' || nm === 'U',
+        embed: ctx.embed || isEmbed(c as Element),
       };
+      // Inside an embed every block starts on its own line (a list item or table cell has no room for blocks).
+      const ownLine = next.embed && (BLOCK_IN_EMBED.test(nm) || isEmbed(c as Element));
+      const breakLine = (): void => { const last = acc[acc.length - 1]; if (ownLine && last && !last.text.endsWith('\n')) acc.push({ text: '\n', ...decoration(ctx) }); };
+      breakLine();
       runsFrom(c, next, acc, ph, stats, imageText);
+      breakLine();
     }
   }
   return acc;
@@ -242,7 +259,7 @@ export function domToIrSync(
       // Until 0.41.x an image here only raised unsupportedCount and was lost (paperize-w8).
       const childBlocks: Block[] = [];
       for (const img of ownImages(li, listEl)) {
-        childBlocks.push({ type: 'image', data: EMPTY, wPx: 0, hPx: 0, alt: img.getAttribute('alt') || undefined });
+        childBlocks.push(imageBlock(img));
         imageEls.push(img);
       }
       for (const sub of Array.from(li.children)) {
@@ -284,6 +301,32 @@ export function domToIrSync(
     return { type: 'table', header, rows };
   };
 
+  const paragraphImages = (el: Element): void => {
+    const own = nameOf(el) === 'IMG' ? [el as HTMLImageElement] : Array.from(el.querySelectorAll('img'));
+    for (const img of own) {
+      blocks.push(imageBlock(img));
+      imageEls.push(img);
+    }
+  };
+
+  // A paragraph that holds a note embed: the text before it, the blocks of the embed, the text after it — in that order.
+  const splitAroundEmbeds = (el: Element): void => {
+    let pending: Node[] = [];
+    const flush = (): void => {
+      const inl = inlinesOf({ childNodes: pending } as unknown as Element, placeholders, gstats);
+      if (inl.some((r) => r.text.trim())) blocks.push({ type: 'paragraph', inlines: inl });
+      for (const n of pending) if (isElem(n)) paragraphImages(n as Element);
+      pending = [];
+    };
+    for (const c of Array.from(el.childNodes)) {
+      const child = isElem(c) ? (c as Element) : null;
+      if (child && isEmbed(child)) { flush(); walk(child); }
+      else if (child && child.querySelector('.markdown-embed')) { flush(); splitAroundEmbeds(child); }
+      else pending.push(c);
+    }
+    flush();
+  };
+
   const walk = (node: Node) => {
     for (const c of Array.from(node.childNodes || [])) {
       if (isText(c)) { const t = (c.textContent || '').trim(); if (t) blocks.push({ type: 'paragraph', inlines: [{ text: t }] }); continue; }
@@ -302,20 +345,19 @@ export function domToIrSync(
         if (marker && txt === marker) { blocks.push({ type: 'pagebreak' }); continue; }
         const code = codeFor(txt);
         if (code) { blocks.push({ type: 'code', lang: code.lang, text: code.text }); continue; }
+        if (el.querySelector('.markdown-embed')) { splitAroundEmbeds(el); continue; }
         const inl = inlinesOf(el, placeholders, gstats);
         if (inl.length) blocks.push({ type: 'paragraph', inlines: inl });
-        for (const img of Array.from(el.querySelectorAll('img'))) {
-          blocks.push({ type: 'image', data: EMPTY, wPx: 0, hPx: 0, alt: img.getAttribute('alt') || undefined });
-          imageEls.push(img);
-        }
+        paragraphImages(el);
       }
       else if (nm === 'UL' || nm === 'OL') blocks.push({ type: 'list', ordered: nm === 'OL', items: parseList(el) });
       else if (nm === 'BLOCKQUOTE') { const inner: Block[] = []; const sub = domToIrSync(el as HTMLElement, opts); inner.push(...sub.blocks); imageEls.push(...sub.imageEls); unsupportedCount += sub.unsupportedCount; blocks.push({ type: 'blockquote', blocks: inner }); }
       else if (nm === 'PRE') { const code = el.querySelector('code'); const langCls = code ? (code.getAttribute('class') || '') : ''; const lm = /language-(\S+)/.exec(langCls); blocks.push({ type: 'code', lang: lm ? lm[1] : undefined, text: (el.textContent || '') }); }
       else if (nm === 'TABLE') blocks.push(parseTable(el));
-      else if (nm === 'IMG') { blocks.push({ type: 'image', data: EMPTY, wPx: 0, hPx: 0, alt: (el as HTMLImageElement).getAttribute('alt') || undefined }); imageEls.push(el as HTMLImageElement); }
+      else if (nm === 'IMG') { blocks.push(imageBlock(el)); imageEls.push(el as HTMLImageElement); }
       else if (nm === 'HR') blocks.push({ type: 'hr' });
       else if (isCallout(el)) blocks.push(parseCallout(el));
+      else if (isEmbed(el)) walk(el);
       else if (nm === 'DIV' || nm === 'SECTION' || nm === 'ARTICLE') {
         const ph = graphicPlaceholder(el, placeholders);
         if (ph) { blocks.push({ type: 'unsupported', text: ph }); unsupportedCount++; }
@@ -349,7 +391,7 @@ export async function resolveImages(
       const src = el ? (el.getAttribute('src') || el.src || '') : '';
       const dec = src ? await decode(src) : null;
       if (!dec) { unsupportedAdded++; return { type: 'unsupported', text: b.alt ? `[${ph.image}: ${b.alt}]` : ph.imageFailed }; }
-      return { type: 'image', data: dec.data, wPx: dec.wPx, hPx: dec.hPx, alt: b.alt };
+      return { ...b, data: dec.data, wPx: dec.wPx, hPx: dec.hPx };
     }
     if (b.type === 'blockquote') return { type: 'blockquote', blocks: await Promise.all(b.blocks.map(mapBlock)) };
     if (b.type === 'callout') return { ...b, blocks: await Promise.all(b.blocks.map(mapBlock)) }; // `map` runs synchronously: the image index is taken in document order, as for a blockquote
