@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
@@ -11,6 +11,7 @@ import { errorMessage } from "../../../kit/error-message";
 import { normInfozeile, normSprache, normStil } from "../core/frontmatter";
 import type { ExportWay, LetterExport, LetterFields, LetterheadApp, PdfEngine } from "./app";
 import { PRESET_STYLESHEET } from "./html-engine";
+import type { PresetReset } from "./reset-preset";
 import { LETTER_THEME_KEY } from "./theme";
 import { normalizePrintProfile } from "../../../kit-obsidian/theme-settings";
 import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
@@ -166,6 +167,77 @@ function exportAction(app: LetterheadApp, name: string, way: ExportWay, descript
   };
 }
 
+/** `letterhead:check`: what an export of this note would be missing. Reads only, and answers with switches and field keys, never with what the fields hold. */
+async function check(app: LetterheadApp, call: CliCall): Promise<CliOutcome> {
+  const file = cliTargetNote(call);
+  if (app.app.metadataCache.getFileCache(file) === null) {
+    throw new CliActionError("refused", `Obsidian has not read the properties of ${file.path} yet`, "Try again in a moment.");
+  }
+  let planned: string[];
+  try {
+    planned = await app.plannedLetterFields(file);
+  } catch {
+    // The message of the YAML parser quotes the frontmatter, and a check answers with none of its values.
+    throw new CliActionError("refused", `the frontmatter of ${file.path} cannot be read`, "Repair the block in the note first.");
+  }
+  const absent = planned.filter((key) => !/^info_\d$/.test(key));
+  const fields = app.letterFields(file);
+  const date = app.letterDateSource(file);
+  const logoMissing = await app.logoFileMissing();
+  const problems = [
+    ...(fields.recipient.every((line) => line.trim() === "") ? [NO_RECIPIENT] : []),
+    ...(String(fields.betreff).trim() === "" ? ["No subject."] : []),
+    ...(String(fields.senderName).trim() === "" ? ["No sender name, neither in the note nor in the sender profile of the settings."] : []),
+    ...(date === "unreadable" ? ["The date in the frontmatter cannot be read as a day of the calendar: it is printed as written, and the file name takes today."] : []),
+    ...(logoMissing ? ["The logo file of the settings does not exist."] : []),
+  ];
+  return {
+    summary: problems.length === 0 ? `${file.path} has what a letter needs.` : `${file.path}: ${cliCount(problems.length, "thing")} to look at.`,
+    details: [...problems, ...(absent.length === 0 ? [] : [`Letter fields not in the frontmatter: ${absent.join(", ")}.`])],
+    effect: "none",
+    data: {
+      note: file.path,
+      recipient_missing: fields.recipient.every((line) => line.trim() === ""),
+      subject_missing: String(fields.betreff).trim() === "",
+      sender_missing: String(fields.senderName).trim() === "",
+      date,
+      logo_missing: logoMissing,
+      fields_not_in_frontmatter: absent,
+    },
+  };
+}
+
+const RESET_PRESET_BACKUP = "custom-css-backup.css in the plugin folder";
+
+function previewReset(app: LetterheadApp): CliOutcome {
+  if (app.settings.customCss === PRESET_STYLESHEET) return { summary: "The custom CSS already is the preset.", effect: "unchanged", data: { backup: false } };
+  const backup = (app.settings.customCss ?? "").trim() !== "";
+  return {
+    summary: `Would replace the custom CSS with the commented preset${backup ? `, after saving the current one to ${RESET_PRESET_BACKUP} (replacing an older backup)` : ""}.`,
+    effect: "changed",
+    data: { backup },
+  };
+}
+
+async function runReset(app: LetterheadApp): Promise<CliOutcome> {
+  const backup = (app.settings.customCss ?? "").trim() !== "";
+  let result: PresetReset;
+  try {
+    result = await app.resetCustomCss();
+  } catch (e) {
+    console.error("Letterhead: reset of the custom CSS from the command line failed", e);
+    throw new CliActionError("failed", "the settings could not be saved; the custom CSS was left as it is", "The developer console of the app has the details.", { effect: "unknown" });
+  }
+  if (result === "changed") throw new CliActionError("refused", "the custom CSS changed while it was being saved; nothing was replaced", "Run the command again.");
+  if (result === "unchanged") return { summary: "The custom CSS already is the preset.", effect: "unchanged", data: { backup: false } };
+  if (result === "backup-failed") throw new CliActionError("failed", "the current custom CSS could not be saved, so it was left as it is", undefined, { effect: "unchanged" });
+  return {
+    summary: `The custom CSS is the commented preset again${backup ? `; the old one is in ${RESET_PRESET_BACKUP}` : ""}.`,
+    effect: "changed",
+    data: { backup },
+  };
+}
+
 export function letterheadCliActions(app: LetterheadApp): CliAction[] {
   return [
     exportAction(app, "export", "auto",
@@ -180,6 +252,23 @@ export function letterheadCliActions(app: LetterheadApp): CliAction[] {
       scope: ["path", "file"],
       preview: (call) => previewInsert(app, call),
       run: (call) => runInsert(app, call),
+    },
+    {
+      name: "check",
+      description: "Say what a letter export of one note (path= or file=) would be missing: recipient, subject, sender, a readable date, the logo file, and the letter fields that are not in the frontmatter. Reads only; the answer holds none of the field values.",
+      writes: false,
+      scope: ["path", "file"],
+      run: (call) => check(app, call),
+    },
+    {
+      name: "reset-css",
+      description: `Put the custom CSS of the settings back to the commented preset, like the button "Reset preset". The current CSS is saved to ${RESET_PRESET_BACKUP} first (replacing an older backup); if that fails nothing changes. Every real run needs overwrite.`,
+      writes: true,
+      stateOnly: true,
+      dryRun: true,
+      confirm: "overwrite",
+      preview: () => Promise.resolve(previewReset(app)),
+      run: () => runReset(app),
     },
   ];
 }

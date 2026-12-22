@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/letterhead/core/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Configurable filename scheme for exported / printed letters.
  *  Pure: no obsidian import (check:pure).

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/obsidian/attachment-path.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/obsidian/attachment-path.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** attachment-path — the path Obsidian would give a new attachment, asked without the side effect of asking Obsidian.
  *
  *  `fileManager.getAvailablePathForAttachment(name, sourcePath)` is the one honest source for that path, but it CREATES the attachment

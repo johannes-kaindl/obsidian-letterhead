@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -31,6 +31,7 @@ import { imageToJpeg } from '../../../kit/pdf/image';
 import { bytesToBase64, mimeForExtension } from '../../../kit/data-url';
 import { localDate } from '../../../kit/local-stamp';
 import { buildFilename, migrateFilenameTemplate, isoDate, type FilenameValues } from '../core/filename';
+import { resetToPreset, type PresetReset } from './reset-preset';
 import { dinGeometry, DEFAULT_SETTINGS, LETTER_LABELS, type LetterheadSettings } from '../core/model';
 import { missingLetterFields } from '../core/insert-fields';
 import { ALIASES, letterFmIndex, parseAbsenderLines, toLines, normStil, normInfozeile, normSprache, asText } from '../core/frontmatter';
@@ -143,6 +144,9 @@ export interface LetterExport {
   themeName: string | null;
   themeProblems: ExportThemeProblem[];
 }
+
+/** A text that is one date and nothing else: ISO with an optional time, or D.M.YYYY. */
+const WHOLE_DATE = /^\s*(?:\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}:\d{2}[\d:.+Zz-]*)?|\d{1,2}\.\d{1,2}\.\d{4})\s*$/;
 
 /** Das Plugin ohne `main.ts`: Einstellungen, Rendern, Export-Wege. Die Befehle registriert `mountLetterhead` (`../index.ts`). */
 export class LetterheadApp {
@@ -297,13 +301,41 @@ export class LetterheadApp {
     );
   }
 
+  /** The date as the letter prints it. Only a text that says one day and nothing else is written anew, and read as the file name reads it (`isoDate`):
+   *  ISO (with or without a time) and D.M.YYYY. Everything else stays as it is: `new Date()` takes the German `9.6.2026` for 6 September, rolls
+   *  `31.2.` over and reads a number as a time stamp. */
   formatDate(value: unknown): string {
     let d: Date;
     if (value == null || value === '') d = new Date();
     else if (value instanceof Date) d = value;
-    else { d = new Date(value as string); if (isNaN(d.getTime())) return asText(value); }
+    else {
+      const day = typeof value === 'string' && WHOLE_DATE.test(value) ? isoDate(value) : '';
+      if (day === '') return asText(value);
+      d = new Date(`${day}T00:00:00`);
+    }
+    if (isNaN(d.getTime())) return asText(value);
     try { return d.toLocaleDateString(this.settings.locale || 'de-DE'); }
     catch { return d.toLocaleDateString('de-DE'); }
+  }
+
+  /** Where the date of the letter comes from: the note, today (the note names none) or the note again, but as a text that is no day of the calendar. */
+  letterDateSource(file: TFile): 'note' | 'today' | 'unreadable' {
+    const raw = getField(letterFmIndex(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}), ALIASES.datum);
+    if (raw === undefined || raw === null || raw === '') return 'today';
+    return isoDate(raw) === '' ? 'unreadable' : 'note';
+  }
+
+  /** A logo is switched on and named, but there is no file at its path (a folder is none). */
+  async logoFileMissing(): Promise<boolean> {
+    const p = (this.settings.logoPath || '').trim();
+    return this.settings.showLogo && p !== '' && (await this.app.vault.adapter.stat(normalizePath(p)))?.type !== 'file';
+  }
+
+  /** The custom CSS back to the preset, the old one saved first (see `resetToPreset`). The caller has the consent already. */
+  async resetCustomCss(): Promise<PresetReset> {
+    const result = await resetToPreset(this.app, this.plugin, () => this.settings, () => this.saveSettings());
+    if (result === 'done' && this.settingTab) refreshSettingsTab(this.settingTab);
+    return result;
   }
 
   async loadLogo(): Promise<string> {

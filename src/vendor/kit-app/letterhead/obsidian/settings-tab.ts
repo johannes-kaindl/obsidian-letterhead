@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -34,7 +34,7 @@ import {
 import { PLACEHOLDERS, DEFAULT_FILENAME_TEMPLATE, FILENAME_OPTIONS } from '../core/filename';
 import { normStil, normSprache } from '../core/frontmatter';
 import { PRESET_STYLESHEET } from './html-engine';
-import { pluginDir } from '../../../kit-obsidian/plugin-dir';
+import { resetToPreset, type PresetReset } from './reset-preset';
 import { confirmAction } from '../../../kit-obsidian/confirm';
 import { filenameTemplateSettingDefinition } from '../../../kit-obsidian/filename-template-setting';
 import { outputDestinationSettingDefinitions } from '../../../kit-obsidian/output-destination-setting';
@@ -221,21 +221,24 @@ export class LetterheadSettingTab extends PluginSettingTab {
   /** Reset the custom CSS to the commented preset — after a confirm, and only after the
    *  current CSS is safe in `custom-css-backup.css` next to the plugin (Schnappschuss). */
   private async resetPreset(): Promise<void> {
-    const s = this.host.settings;
-    if (s.customCss === PRESET_STYLESHEET) return;
+    if (this.host.settings.customCss === PRESET_STYLESHEET) return;
     const ok = await confirmAction(this.app, {
       title: t('confirm_preset_title'), message: t('confirm_preset'),
       confirmLabel: t('btn_preset'), cancelLabel: t('btn_cancel'),
     });
     if (!ok) return;
+    let result: PresetReset;
     try {
-      await this.app.vault.adapter.write(`${pluginDir(this.host.plugin)}/custom-css-backup.css`, s.customCss);
-    } catch {
-      new Notice(t('notice_preset_backup_failed'));
+      result = await resetToPreset(this.app, this.host.plugin, () => this.host.settings, () => this.host.saveSettings());
+    } catch (e) {
+      console.error('Letterhead: the reset of the custom CSS could not be saved', e);
+      new Notice(t('notice_preset_save_failed'));
       return;
     }
-    s.customCss = PRESET_STYLESHEET;
-    await this.host.saveSettings();
+    if (result === 'backup-failed' || result === 'changed') {
+      new Notice(t(result === 'changed' ? 'notice_preset_changed' : 'notice_preset_backup_failed'));
+      return;
+    }
     this.update();
     new Notice(t('notice_preset_done'));
   }

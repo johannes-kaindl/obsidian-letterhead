@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- New command line actions `letterhead:check` (reads) and `letterhead:reset-css` (needs `overwrite`, backs up the CSS first).
+
+### Fixed
+
+- Dates are reformatted only when written as YYYY-MM-DD or D.M.YYYY (9.6.2026 prints as 9 June, not 6 September); any other text, including month names and two-digit years, prints as written.
+
+### Changed
+
+- The plugin is built with obsidian-kit 0.161.1 and code-kit 0.131.1.
+
 ## [1.16.1] — 2026-12-11
 
 ### Added

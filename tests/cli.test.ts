@@ -8,14 +8,14 @@ import { Plugin, makeFakeApp, runCli } from './vendor/kit/obsidian-mock';
 import { mountLetterhead } from '../src/vendor/kit-app/letterhead';
 import { validateCliEnvelope, validateCliStatus } from '../src/vendor/kit/cli-contract';
 
-const ACTIONS = ['export', 'export-vector', 'insert-frontmatter'];
+const ACTIONS = ['export', 'export-vector', 'insert-frontmatter', 'check'];
 
 describe('letterhead am CLI', () => {
-  it('meldet Status und drei Aktionen ohne Defekt an, jede antwortet im Vertrag', async () => {
+  it('meldet Status und alle Aktionen ohne Defekt an, jede antwortet im Vertrag', async () => {
     const plugin = new Plugin(makeFakeApp(), { id: 'letterhead', name: 'Letterhead', version: '1.14.0' });
     const app = await mountLetterhead(plugin as never);
     expect(app.cli.defects).toEqual([]);
-    expect(app.cli.commands).toEqual(['letterhead:status', ...ACTIONS.map((a) => `letterhead:${a}`)]);
+    expect(app.cli.commands).toEqual(['letterhead:status', ...ACTIONS.map((a) => `letterhead:${a}`), 'letterhead:reset-css']);
     const status: unknown = JSON.parse(await runCli(plugin, 'letterhead:status', { format: 'json' }));
     expect(validateCliStatus(status)).toEqual([]);
     for (const action of ACTIONS) {
@@ -23,5 +23,8 @@ describe('letterhead am CLI', () => {
       expect(validateCliEnvelope(answer)).toEqual([]);
       expect(answer.error?.code).toBe('not-found');
     }
+    // reset-css hat kein Notiz-Ziel; ohne overwrite bleibt alles unverändert.
+    const reset: unknown = JSON.parse(await runCli(plugin, 'letterhead:reset-css', { format: 'json' }));
+    expect(validateCliEnvelope(reset)).toEqual([]);
   });
 });

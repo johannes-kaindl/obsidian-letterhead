@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.
@@ -114,6 +114,8 @@ const en = {
   btn_cancel: 'Cancel',
   notice_preset_done: 'Letterhead: preset restored, previous CSS saved to custom-css-backup.css.',
   notice_preset_backup_failed: 'Letterhead: could not save a backup, custom CSS left unchanged.',
+  notice_preset_save_failed: 'Letterhead: could not save the settings, custom CSS left unchanged.',
+  notice_preset_changed: 'Letterhead: the custom CSS changed meanwhile, nothing was replaced.',
 };
 
 /** German UI strings — must carry exactly the same keys as `en`. */
@@ -226,6 +228,8 @@ const de: Record<keyof typeof en, string> = {
   btn_cancel: 'Abbrechen',
   notice_preset_done: 'Letterhead: Preset wiederhergestellt, bisheriges CSS in custom-css-backup.css gesichert.',
   notice_preset_backup_failed: 'Letterhead: Sicherung nicht möglich, eigenes CSS bleibt unverändert.',
+  notice_preset_save_failed: 'Letterhead: Speichern der Einstellungen nicht möglich, eigenes CSS bleibt unverändert.',
+  notice_preset_changed: 'Letterhead: Das eigene CSS wurde inzwischen geändert, nichts wurde ersetzt.',
 };
 
 /** All UI string tables, keyed by language. */
