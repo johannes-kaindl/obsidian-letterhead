@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.17.1] — 2026-12-22
+
 ### Changed
 
 - README: settings screenshot updated to the current settings page.
