@@ -18,7 +18,7 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Letterhead settings tab with help row, layout options and sender profile" width="290">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Letterhead settings overview: help row and the sections Letter, Sender profile, Elements, Frontmatter, Storage, Appearance and Advanced" width="290">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/note-and-frontmatter.png" alt="Obsidian note whose frontmatter properties hold the letter fields" width="300">
 </p>
 

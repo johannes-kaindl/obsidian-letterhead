@@ -18,7 +18,7 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Einstellungen von Letterhead mit Hilfe-Zeile, Layout-Optionen und Absenderprofil" width="290">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Übersicht der Letterhead-Einstellungen: Hilfe-Zeile und die Bereiche Brief, Absenderprofil, Elemente, Frontmatter, Ablage, Aussehen und Erweitert (Aufnahme in englischer Oberfläche)" width="290">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/note-and-frontmatter.png" alt="Obsidian-Notiz, deren Frontmatter-Eigenschaften die Brieffelder enthalten" width="300">
 </p>
 
