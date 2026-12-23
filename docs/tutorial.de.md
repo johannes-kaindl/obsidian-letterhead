@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: tutorial
+summary: "Ziel: in fünf Minuten von einer leeren Notiz zu einem fertigen PDF-Geschäftsbrief."
+---
+
 # Tutorial — dein erster Brief
 
 > 🇩🇪 Deutsch · [🇬🇧 English](tutorial.md)

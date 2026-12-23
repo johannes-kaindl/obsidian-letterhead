@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: tutorial
+summary: "Goal: go from an empty note to a finished PDF business letter in five minutes."
+---
+
 # Tutorial — your first letter
 
 > 🇬🇧 English · [🇩🇪 Deutsch](tutorial.de.md)

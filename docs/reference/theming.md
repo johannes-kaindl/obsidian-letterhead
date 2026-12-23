@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: reference
+summary: "The entire look runs on CSS custom properties (\"design tokens\")."
+---
+
 # Reference — theming & CSS tokens
 
 > 🇬🇧 English · [🇩🇪 Deutsch](theming.de.md)

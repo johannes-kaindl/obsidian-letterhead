@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: reference
+summary: "Reference of the frontmatter fields of a letter; all fields are optional."
+---
+
 # Reference — frontmatter fields
 
 > 🇬🇧 English · [🇩🇪 Deutsch](frontmatter.de.md)

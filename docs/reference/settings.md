@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: reference
+summary: "Reference of the Letterhead settings."
+---
+
 # Reference — settings
 
 > 🇬🇧 English · [🇩🇪 Deutsch](settings.de.md)

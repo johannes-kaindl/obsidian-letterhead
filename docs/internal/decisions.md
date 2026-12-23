@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: internal
+summary: "Verdichtete Design-Essenz zu den Regeln im Kern (AGENTS.md)."
+---
+
 # Entscheidungen — das Warum
 
 Verdichtete Design-Essenz zu den Regeln im Kern (`AGENTS.md`). Vor dem Übernehmen einer Altentscheidung gilt: Grund aufsuchen, messen, ob er heute trägt.

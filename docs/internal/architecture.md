@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: internal
+summary: "Modul-Layout und Export-Wege von Letterhead."
+---
+
 # Aufbau von Letterhead
 
 Modul-Layout und Export-Wege. Das Warum steht in `docs/internal/decisions.md`, die Regeln im Kern (`AGENTS.md`), die Fallstricke unter `.claude/rules/`.

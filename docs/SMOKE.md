@@ -1,3 +1,9 @@
+---
+plugin: letterhead
+bereich: internal
+summary: "Erfüllt CORE-TEST-02 (b): das getrackte Werkzeug, das die mechanisch entscheidbaren Abnahmepunkte gegen ein echtes Obsidian fährt statt gegen den Mock."
+---
+
 # GUI-Smoke — Abnahme gegen ein laufendes Obsidian
 
 Erfüllt CORE-TEST-02 (b): das **getrackte** Werkzeug, das die mechanisch entscheidbaren Abnahmepunkte gegen ein echtes Obsidian fährt statt gegen den Mock.
