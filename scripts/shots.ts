@@ -10,7 +10,7 @@
  * npm run build && npm run shots -- --setup          # Vault aus docs/images/fixture/ bauen
  * # Zweitinstanz auf eigenem Profil und Port starten (Dach-AGENTS § Staging-Vaults), dann:
  * npm run shots -- --port 9402                       # alles aufnehmen
- * npm run shots -- --port 9402 --only hero.png       # ein Bild nachziehen
+ * npm run shots -- --port 9402 --only settings.png   # ein Bild nachziehen
  * npm run shots -- --list                            # Vertrag anzeigen
  * ```
  *
@@ -52,7 +52,7 @@ interface Aufnahme {
 
 interface Shot {
   name: string;
-  klasse: 'hero' | 'feature' | 'detail';
+  klasse: 'feature' | 'detail';
   run(cdp: Cdp, port: number): Promise<Aufnahme | null>;
 }
 
@@ -87,32 +87,7 @@ async function vorbereiten(cdp: Cdp): Promise<void> {
   await closeExtraLeaves(cdp);
 }
 
-async function vorschauOeffnen(cdp: Cdp): Promise<void> {
-  await cdp.evaluate(`
-    app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:open-preview`)});
-    return true;
-  `);
-  const da = await pollUntil<boolean>(cdp, `
-    const m = document.querySelector('.briefkopf-preview-modal');
-    if (!m) return null;
-    const f = m.querySelector('iframe');
-    const sheet = f && f.contentDocument && f.contentDocument.querySelector('.bk-sheet, .bk-letter');
-    return sheet ? true : null;
-  `, 15_000, 300);
-  if (!da) throw new Error('Vorschau-Modal rendert nicht');
-  await new Promise((r) => setTimeout(r, 800));
-}
-
 const SHOTS: Shot[] = [
-  {
-    name: 'hero.png',
-    klasse: 'hero',
-    async run(cdp) {
-      await vorbereiten(cdp);
-      await vorschauOeffnen(cdp);
-      return { clip: { x: 0, y: 0, width: WINDOW.w, height: WINDOW.h } };
-    },
-  },
   {
     name: 'settings.png',
     klasse: 'feature',

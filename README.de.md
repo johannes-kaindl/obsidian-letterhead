@@ -6,6 +6,10 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/LICENSE-DOCS) ![Platform](https://img.shields.io/badge/platform-Obsidian%20(Desktop%20%7C%20iOS)-lightgrey)
 
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero-clip.webp" width="800" alt="Eine Notiz, deren Eigenschaften den Empfänger enthalten; über die Befehlspalette öffnet sich die Briefvorschau, und beim Herunterscrollen steht die Anschrift im Anschriftfeld des Briefs (englische Oberfläche)"></p>
+
+<sub>Der Empfänger ist eine Eigenschaft der Notiz. Öffne die Briefvorschau, und er steht im Anschriftfeld.</sub>
+
 <p>
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero-din-de.png" alt="DIN-5008-Geschäftsbrief (Deutsch)" width="340">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero-modern-en.png" alt="Moderner Geschäftsbrief (Englisch)" width="340">
@@ -14,15 +18,11 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 <sub><b>DIN 5008</b> (Deutsch) · <b>Modern</b> (Englisch) — zwei Layouts, zwei Briefsprachen.</sub>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/hero.png" alt="Letterhead-Vorschau mit einem formatierten DIN-5008-Geschäftsbrief über einer Obsidian-Notiz" width="600">
-</p>
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Übersicht der Letterhead-Einstellungen: Hilfe-Zeile und die Bereiche Brief, Absenderprofil, Elemente, Frontmatter, Ablage, Aussehen und Erweitert (Aufnahme in englischer Oberfläche)" width="290">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/note-and-frontmatter.png" alt="Obsidian-Notiz, deren Frontmatter-Eigenschaften die Brieffelder enthalten" width="300">
 </p>
 
-<sub>Die Briefvorschau, die Einstellungen und eine Notiz, deren Eigenschaften die Brieffelder enthalten.</sub>
+<sub>Die Einstellungen und eine Notiz, deren Eigenschaften die Brieffelder enthalten.</sub>
 
 ## Funktionen
 
