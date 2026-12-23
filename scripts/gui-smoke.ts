@@ -119,7 +119,7 @@ const PUNKTE = [
   'J5 Callout im Browser-PDF: Titel neben begrenztem Symbol im Kasten (mit Gegenprobe ohne die Regeln)',
   'K1 Name neben dem Logo: Vektor-PDF zeigt den Absendernamen nur mit eingeschalteter Option',
   'K2 Name neben dem Logo: Browser-PDF zeigt den Absendernamen nur mit eingeschalteter Option',
-  'L1 Mermaid-Fence in Callout und Zitat: der Quelltext steht lesbar im Vektor-PDF',
+  'L1 Mermaid-Fence in Callout und Zitat: das Diagramm ist im Vektor-PDF gezeichnet',
   'L2 Browser-PDF: Mermaid gezeichnet (Knotenbeschriftung, kein Quelltext), Rahmentexte und das eingebettete PNG stehen im PDF',
   'M1 Callout-Icon ist Dekoration: genau drei vereinfachte Elemente (zwei Formeln, ein SVG), ein [Grafik]',
   'N1 Waisenschutz: Überschrift steht mit dem Bild auf einer Seite, nicht allein am Seitenende',
@@ -1085,11 +1085,8 @@ function bewahre(quelle: string, name: string): void {
   console.log(`  behalten: ${join(dir, name)}`);
 }
 
-/** L — Mermaid in Callout und Zitat. Der Vektor-Weg zeichnet kein Mermaid: der Fence bleibt ein Codeblock, im Callout und im Zitat ebenso
- *  (`extractCodeBlocks` zieht nur oberste Ebene heraus, der Rest kommt als `<pre>`). Gemessen wird dort, dass der Quelltext lesbar im
- *  Vektor-PDF steht, mit Leerzeichen, nichts verklebt oder weg (L1, die Rahmentexte stehen dabei mit, sonst wäre «nichts verklebt» ein
- *  leeres PDF). Der Browser-Weg wartet über den Kit-Baustein `withRenderedNote` auf das svg und druckt das gezeichnete Diagramm:
- *  L2 verlangt die Knotenbeschriftung ohne den Quelltext «graph LR» (Gegenprobe ist L1: derselbe Fence, anderer Weg).
+/** L — Mermaid in Callout und Zitat. Beide Wege zeichnen das Diagramm (Vektor-Weg seit obsidian-kit 0.164.0 als Bild in der hellen
+ *  Vorgabe): L1 verlangt zwei Diagrammbilder, die Rahmentexte und keinen Quelltext «graph LR», L2 im Browser-PDF die Knotenbeschriftung.
  *  L2 fährt dieselbe Notiz über den Haupt-Befehl: das Chromium-PDF braucht das PNG als data:-URL (Kit `inlineImages`, das
  *  `<webview>` kennt kein app://); gelesen mit Poppler (`pdftotext`, `pdfimages`). */
 async function pruefeMermaid(cdp: Cdp, vaultDir: string, behalten: boolean): Promise<void> {
@@ -1102,17 +1099,18 @@ async function pruefeMermaid(cdp: Cdp, vaultDir: string, behalten: boolean): Pro
 
   const notice = await exportPdf(cdp, 'Smoke-Mermaid.md', 'export-letter-pdf');
   if (!(await warteAufDatei(ziel))) {
-    unmeasured('L1 Mermaid-Fence in Callout und Zitat: der Quelltext steht lesbar im Vektor-PDF', `Gegenstand nicht erreicht: keine Datei · Notice: ${notice || '(keine)'}`);
+    unmeasured('L1 Mermaid-Fence in Callout und Zitat: das Diagramm ist im Vektor-PDF gezeichnet', `Gegenstand nicht erreicht: keine Datei · Notice: ${notice || '(keine)'}`);
   } else {
     const text = pdfText(readFileSync(ziel));
     const r = markerBilanz(text, rahmen);
-    const quelle = [['A[MARKMERMKNOTENA] --> B[MARKMERMKNOTENB]'], ['C[MARKMERMKNOTENC] --> D[MARKMERMKNOTEND]']].flat();
-    const lesbar = quelle.filter((z) => text.includes(z));
     const kopf = text.split('graph LR').length - 1;
+    const liste = spawnSync('pdfimages', ['-list', ziel], { encoding: 'utf8' });
+    // Die Diagramme sind Bilder; das PNG der Fixture (64×64) zählt nicht mit.
+    const bilder = liste.stdout.split('\n').slice(2).map((z) => z.trim().split(/\s+/)).filter((c) => c[2] === 'image' && !(c[3] === '64' && c[4] === '64')).length;
     record(
-      'L1 Mermaid-Fence in Callout und Zitat: der Quelltext steht lesbar im Vektor-PDF',
-      r.ok && lesbar.length === quelle.length && kopf === 2,
-      `${r.detail} · Quellzeilen ${lesbar.length}/${quelle.length} · «graph LR» ${kopf}× (erwartet 2)`,
+      'L1 Mermaid-Fence in Callout und Zitat: das Diagramm ist im Vektor-PDF gezeichnet',
+      r.ok && kopf === 0 && liste.status === 0 && bilder === 2,
+      `${r.detail} · «graph LR» ${kopf}× (erwartet 0) · Diagrammbilder ${bilder} (erwartet 2)`,
     );
   }
 
