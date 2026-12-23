@@ -24,6 +24,7 @@ node_modules/
 
 # GUI-Smoke-Bundle (esbuild-Ausgabe von scripts/gui-smoke.ts)
 .gui-smoke.mjs
+.shots.mjs
 
 # Store-Aufnahmen (scripts/listing.ts): Bundle und Ausgabe
 .listing.mjs
