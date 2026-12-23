@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { absenderImPdf, BETREFF, clipPx, EMPFAENGER, leseSchriften, pdfBefunde, STUFEN, TITEL } from './listing-pruefung';
+
+const KOPF = 'name type encoding emb sub uni object ID\n---- ---- -------- --- --- --- ---------\n';
+const DRUCK = `${KOPF}AAAAAA+Helvetica  CID TrueType  Identity-H  yes yes yes  7  0\n`;
+const VEKTOR = `${KOPF}Helvetica-Bold  Type 1  WinAnsi  no  no  no  5  0\n`;
+const COURIER = `${VEKTOR}Courier-Bold  Type 1  WinAnsi  no  no  no  6  0\n`;
+const TEXT = `Example Co\n${EMPFAENGER.join('\n')}\n${BETREFF}`;
+
+describe('PDF-Prüfung der Store-Aufnahmen', () => {
+  it('nimmt jeden Weg nur mit seinem PDF an', () => {
+    expect(pdfBefunde('browser', 'sachlich', TEXT, leseSchriften(DRUCK))).toEqual([]);
+    expect(pdfBefunde('vektor', 'sachlich', TEXT, leseSchriften(VEKTOR))).toEqual([]);
+    expect(pdfBefunde('browser', 'sachlich', TEXT, leseSchriften(VEKTOR)).length).toBeGreaterThan(0);
+    expect(pdfBefunde('vektor', 'sachlich', TEXT, leseSchriften(DRUCK)).length).toBeGreaterThan(0);
+  });
+
+  it('verlangt je Stil die Schrift des Namens und erkennt den Namen in Großbuchstaben', () => {
+    const gross = TEXT.replace('Example Co', 'EXAMPLE CO');
+    expect(pdfBefunde('vektor', 'technisch', gross, leseSchriften(COURIER))).toEqual([]);
+    expect(pdfBefunde('vektor', 'klassisch', TEXT, leseSchriften(VEKTOR))).toEqual(['Stil klassisch: keine passende Schrift für den Namen']);
+    expect(absenderImPdf(gross)).toBe('EXAMPLE CO');
+  });
+
+  it('meldet fehlenden Text und fehlende Schrift', () => {
+    expect(pdfBefunde('browser', 'sachlich', '', []).length).toBe(EMPFAENGER.length + 3);
+  });
+
+  it('prüft gegen dieselben Zeilen, die in der Beispielnotiz stehen', () => {
+    const notiz = readFileSync(join(__dirname, `../docs/images/fixture/listing/${TITEL}.md`), 'utf-8');
+    for (const teil of [...EMPFAENGER, BETREFF]) expect(notiz).toContain(teil);
+  });
+});
+
+describe('Schrift im Clip', () => {
+  it('rechnet die Einpassung in das Clip-Fenster', () => {
+    expect(clipPx(12, 800, 316)).toBeCloseTo(25.9, 1);
+    expect(clipPx(14, 900, 360)).toBeCloseTo(26.8, 1);
+  });
+
+  it('versucht zuerst die ausgelieferte Schriftgröße', () => {
+    expect(STUFEN[0]?.pt).toBe('');
+  });
+});
