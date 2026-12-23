@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/obsidian/mermaid-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/obsidian/mermaid-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * `renderMermaidSvg`: eine Mermaid-Quelle zu einem SVG, das `checkSvg` besteht (ohne `foreignObject`, ohne `click`), über das `loadMermaid()` von Obsidian (Welle 40, kw40f, Teil B).
  * Für hypertext-exporter, svg-studio und den PDF-Vektorweg, die ein Diagramm als Vektor brauchen und es nicht selbst zeichnen wollen.

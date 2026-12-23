@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, reiner Teil (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/core/desktop-print.ts`, `prepare.ts`, `frontmatter.ts`, `filename.ts`).
 //
 // Was hier steht, gilt für jeden Exporter, der eine Notiz als PDF druckt: die zwei Profile des Desktop-Wegs (Papier, wie in Obsidian), das CSS nach dem gesammelten Theme-CSS (Rücksetzung, Profil, Pfeilsymbol,
@@ -123,6 +123,9 @@ export function renderWidthPx(s: Pick<DesktopPageSettings, "pageSize" | "marginM
  *  (gemessen 2026-11-08: links zwei Pixelspalten bei 200 dpi, rechts eine). Zwei CSS-Pixel Luft rechts halten den Rahmen im Satzspiegel. */
 export const EDGE_GUARD_CSS = ".okit-print-page { padding-right: 2px; box-sizing: border-box; }";
 
+/** Obsidians Mermaid-Zeichner hängt Zoom-Knöpfe an das Diagramm; im Ausdruck haben sie nichts zu suchen. */
+const DIAGRAM_CONTROLS_CSS = ".pele-zoom { display: none !important; }";
+
 /** Klasse eines Absatzes, der einen Seitenumbruch erzwingt. */
 export const NOTE_PDF_BREAK_CLASS = "okit-note-pdf-break";
 
@@ -184,7 +187,7 @@ export function desktopExtraCss(
     numberColor,
     footer: s.footer ?? undefined,
   });
-  const parts = [obsidianPrintResetCss(), EDGE_GUARD_CSS];
+  const parts = [obsidianPrintResetCss(), EDGE_GUARD_CSS, DIAGRAM_CONTROLS_CSS];
   if (profile === "mono") parts.push(paperProfileCss());
   else if (profile === "color") parts.push(printColorCss(theme.light));
   else if (background !== undefined) parts.push(`html, body { background: ${background}; }`);

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/core/body-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Body-IR — cursor hand-off (main.js.reference:1996-2033).
  *
@@ -59,7 +59,7 @@ export function layoutBody(
   settings: LetterheadSettings,
   markdownBody: Block[],
   contentTopMm: number
-): { ops: DrawOp[]; pageCount: number } {
+): { ops: DrawOp[]; pageCount: number; frameTexts: string[] } {
   const stilKey = (STILE[model.stil as keyof typeof STILE] ? model.stil : 'sachlich') as keyof typeof STILE;
   const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const fonts = styleFonts(model.stil);
@@ -73,6 +73,8 @@ export function layoutBody(
   const contentWidthPt = mmToPt(210 - g.marginLeftMm - g.marginRightMm);
   const TEXTCOL = hexToRgb01(tokens.colorText);
   const ops: DrawOp[] = [];
+  // Printed frame texts bypass the IR; the caller counts their dropped characters from this list.
+  const frameTexts: string[] = [];
 
   // ---- letterhead cursor for frame elements (page 0 starts at contentTopMm) ----
   let page = 0;
@@ -84,6 +86,7 @@ export function layoutBody(
     const yy = y; y -= h; return yy;
   };
   const emitLines = (runs: WrapRun[], sz: number, gapAfter: number, indentPt = 0): void => {
+    for (const r of runs) frameTexts.push(r.text);
     const lines = wrapRuns(runs, contentWidthPt - indentPt, sz);
     for (const ln of lines) {
       const yy = advance(sz * lineH);
@@ -117,9 +120,12 @@ export function layoutBody(
   if (model.anlagen && model.anlagen.length) {
     y -= mmToPt(10);
     const label = model.anlagen.length === 1 ? (model.labels && model.labels.anlage) : (model.labels && model.labels.anlagen);
-    emitLines([{ text: label || 'Anlagen', fontKey: fonts.body }], 9.5, mmToPt(1.6));
+    const heading = label || 'Anlagen';
+    emitLines(model.stil === 'technisch'
+      ? [{ text: heading.toUpperCase(), fontKey: fonts.accent }]
+      : [{ text: heading, fontKey: fonts.body }], model.stil === 'technisch' ? 7.5 : 9.5, mmToPt(1.6));
     for (const a of model.anlagen) emitLines([{ text: a, fontKey: fonts.body }], 9.5, 0);
   }
 
-  return { ops, pageCount: page + 1 };
+  return { ops, pageCount: page + 1, frameTexts };
 }

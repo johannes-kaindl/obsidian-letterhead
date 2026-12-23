@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *

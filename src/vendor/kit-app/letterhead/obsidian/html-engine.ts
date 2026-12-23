@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for
@@ -67,6 +67,8 @@ const CALLOUT_CSS = [
   `.bk-body .callout-fold{ display:none; }`,
   `.bk-body .callout-content{ margin-top:1.5mm; }`,
   `.bk-body .callout-content > :last-child{ margin-bottom:0; }`,
+  // Obsidian 1.16.2 legt Zoom-Knöpfe auf jedes Diagramm; auf Papier sind sie nur ein Kasten neben der Zeichnung.
+  `.bk-body .pele-zoom{ display:none; }`,
 ].join('\n  ');
 
 export function buildCss(s: LetterheadSettings, stilKey: string | null | undefined, theme: LetterThemeTokens = {}): string {

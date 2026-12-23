@@ -1,8 +1,10 @@
-// vendored from obsidian-kit@0.164.0, src/obsidian/theme-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { DataAdapter } from "obsidian";
+// vendored from obsidian-kit@0.164.2, src/obsidian/theme-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { App, DataAdapter } from "obsidian";
 import { normalizeFolder } from "../kit/folder-hide";
+import { ensureDir } from "../kit/ensure-dir";
 import { errorMessage } from "../kit/error-message";
 import { themeSourcesFromFiles, type ThemeFile } from "../kit/theme-registry";
+import { reservePath } from "./path-reservation";
 
 /** Der Ordner-Scan der Themen-Mischregel (`theme-registry` in code-kit): die `.css`-Dateien eines Vault-Ordners als `{ key, css }`, sortiert nach Dateiname.
  *  Die reine Hälfte (Schlüssel aus dem Dateinamen, Sortierung, Mischregel, Direktiven) liegt in code-kit `pure/theme-registry`; hier steht, was eine Annahme über den Vault trägt:
@@ -44,4 +46,26 @@ export async function scanThemeFiles(adapter: Pick<DataAdapter, "exists" | "list
     }
   }
   return { themes: themeSourcesFromFiles(files), unreadable };
+}
+
+/** Der Schreibteil zum Scan: legt `header + css` als `<key>.css` in den Themen-Ordner und überschreibt nichts (bei belegtem Namen `<key>-copy.css`, `<key>-copy2.css`, …).
+ *  Jeder Kandidat wird vor der Prüfung reserviert (`path-reservation`), weil zwei gleichzeitige Aufrufe (Doppelklick) sonst denselben Namen schreiben: der Adapter
+ *  überschreibt still. Der Ordner entsteht bei Bedarf; `header` ist der Kopfkommentar des Aufrufers. Liefert den geschriebenen Pfad. */
+export async function writeThemeFile(app: App, folder: string, key: string, css: string, header = ""): Promise<string> {
+  const adapter = app.vault.adapter;
+  const dir = normalizeFolder(folder);
+  if (dir) await ensureDir(adapter, dir);
+  const pathFor = (name: string) => (dir ? `${dir}/${name}` : name);
+  for (let n = 0; ; n++) {
+    const path = pathFor(n === 0 ? `${key}.css` : `${key}-copy${n > 1 ? n : ""}.css`);
+    const release = reservePath(app, path);
+    if (release === null) continue; // ein anderer Aufruf schreibt gerade diesen Namen
+    try {
+      if (await adapter.exists(path)) continue;
+      await adapter.write(path, header + css);
+      return path;
+    } finally {
+      release();
+    }
+  }
 }

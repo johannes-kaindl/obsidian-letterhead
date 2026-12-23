@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/pure/pdf/dropped-chars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/pure/pdf/dropped-chars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zählt, was der Core-14-Weg wegließ, an der Quelle (IR) statt an den Zeichenbefehlen: der Umbruch wirft ein Wort, das nach WinAnsi leer ist (reines Emoji, ein CJK-Satz ohne Leerzeichen), schon vor dem Zeichnen weg
 // (`wrap`), und eine Kopf- oder Fußzeile stünde einmal je Seite. Kein DOM, kein `obsidian`-Import.
 import { countUnencodable } from './encoding';

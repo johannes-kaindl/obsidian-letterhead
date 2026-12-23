@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF · Letterhead HEAD pass — sender/contact, head separator,
  *  address field, info-block/date line, fold+hole marks — as absolute
@@ -89,7 +89,12 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const sizePt = tokens.fontSizePt;
   const nameSizePt = parseLenPt(tokens.nameSize, sizePt + 5);
-  const contactPt = sizePt - 1.5;
+  // Sizes of the monospaced accents follow the technical style's CSS (`.bk-head-contact`, `.bk-return`, `.bk-info-label`, `.bk-dateline`).
+  const tech = stilKey === 'technisch';
+  const contactPt = tech ? 7.5 : sizePt - 1.5;
+  const returnPt = tech ? 6.5 : 7;
+  const datelinePt = tech ? 9 : sizePt;
+  const labelPt = tech ? 7 : 9;
   const upperName = String(tokens.nameTransform || '').indexOf('upper') >= 0;
   const TEXTCOL = hexToRgb01(tokens.colorText);
   const MUTED = hexToRgb01(tokens.colorMuted);
@@ -129,7 +134,7 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
     // nicht in die Kontaktzeilen läuft. Ohne Logo bleibt es bei einer Zeile wie bisher.
     let nameLines = [nm];
     if (nameWithLogo) {
-      const contactW = contact.reduce((w, c) => Math.max(w, textWidthPt(fonts.body, contactPt, c)), 0);
+      const contactW = contact.reduce((w, c) => Math.max(w, textWidthPt(fonts.accent, contactPt, c)), 0);
       const availPt = Math.max(mmToPt(20), rightEdge - contactW - mmToPt(6) - nameX);
       nameLines = wrapWords(nm, availPt, (str) => textWidthPt(fonts.name, nameSz, str));
     }
@@ -140,8 +145,8 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
     if (model.senderZusatz) T(0, nameX, baseAt(nameTop + (nameLines.length - 1) * nameLineMm + mmDown(nameSz) + 1.2, 9), model.senderZusatz, fonts.body, 9, MUTED);
   }
   for (let i = 0; i < contact.length; i++) {
-    const wpt = textWidthPt(fonts.body, contactPt, contact[i] ?? '');
-    T(0, rightEdge - wpt, baseAt(headTopMm + mmDown(i * contactPt * 1.4), contactPt), contact[i], fonts.body, contactPt, MUTED);
+    const wpt = textWidthPt(fonts.accent, contactPt, contact[i] ?? '');
+    T(0, rightEdge - wpt, baseAt(headTopMm + mmDown(i * contactPt * 1.4), contactPt), contact[i], fonts.accent, contactPt, MUTED);
   }
 
   // Trennlinie unter dem Briefkopf (entspricht border-bottom von .bk-head)
@@ -157,8 +162,8 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   // ---- Anschriftfeld: Rücksendezeile + Empfänger ----
   let recipTopMm = g.addrTopMm;
   if (model.ruecksende) {
-    T(0, leftPt, baseAt(g.addrTopMm, 7), model.ruecksende, fonts.body, 7, MUTED);
-    const ulMm = g.addrTopMm + mmDown(7) + 1.2;
+    T(0, leftPt, baseAt(g.addrTopMm, returnPt), model.ruecksende, fonts.accent, returnPt, MUTED);
+    const ulMm = g.addrTopMm + mmDown(returnPt) + 1.2;
     L(0, leftPt, yTopMmToPt(ulMm + off, PAGE_H_PT), leftPt + mmToPt(g.addrWidthMm), yTopMmToPt(ulMm + off, PAGE_H_PT), 0.25 * PT_PER_MM, RULE);
     recipTopMm = g.addrTopMm + 9;
   }
@@ -170,8 +175,8 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   // ---- Infoblock oder Datumzeile ----
   if (model.infozeile === 'nurdatum') {
     const dl = (model.ort ? model.ort + ', ' : '') + model.datum;
-    const wpt = textWidthPt(fonts.body, sizePt, dl);
-    T(0, rightEdge - wpt, baseAt(g.dateTopMm, sizePt), dl, fonts.body, sizePt);
+    const wpt = textWidthPt(fonts.accent, datelinePt, dl);
+    T(0, rightEdge - wpt, baseAt(g.dateTopMm, datelinePt), dl, fonts.accent, datelinePt);
   } else {
     const L0 = model.labels || {};
     const rows: Array<[string, unknown]> = [];
@@ -184,7 +189,8 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
     const ix = rightEdge - mmToPt(64);
     for (let i = 0; i < rows.length; i++) {
       const yMm = g.infoTopMm + mmDown(i * 9 * 1.35);
-      T(0, ix, baseAt(yMm, 9), rows[i]?.[0] ?? '', fonts.body, 9, MUTED);
+      const label = rows[i]?.[0] ?? '';
+      T(0, ix, baseAt(yMm, 9), tech ? label.toUpperCase() : label, fonts.accent, labelPt, MUTED);
       const vw = textWidthPt(fonts.body, 9, String(rows[i]?.[1]));
       T(0, rightEdge - vw, baseAt(yMm, 9), String(rows[i]?.[1]), fonts.body, 9);
     }

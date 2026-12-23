@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -569,7 +569,7 @@ export class LetterheadApp {
     // Degradation surfaces as a Notice (replaces the old HTML/print fallback).
     if (simplified > 0) new Notice(t('notice_simplified', { n: simplified }));
     if (report) report.simplified = simplified;
-    const droppedChars = countDroppedChars(bodyBlocks, headOps.flatMap((o) => (o.kind === 'text' ? [o.str] : [])));
+    const droppedChars = countDroppedChars(bodyBlocks, [...headOps.flatMap((o) => (o.kind === 'text' ? [o.str] : [])), ...body.frameTexts]);
     if (droppedChars > 0) new Notice(t('notice_dropped_chars', { n: droppedChars }));
     if (report) report.droppedChars = droppedChars;
 

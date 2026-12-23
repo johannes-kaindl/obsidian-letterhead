@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { errorMessage } from "../kit/error-message";
 import { parseCssRules, type CssRule } from "../kit/css-rules";
@@ -6,6 +6,7 @@ import { checkThemeCss } from "../kit/theme-css-check";
 import { readThemeVars } from "../kit/theme-vars";
 import { fnv1a32Hex } from "../kit/fnv1a";
 import type { ThemeValues, ThemeVariant } from "../kit/theme-roles";
+import { withoutOverlaySheets } from "./document-sheets";
 
 /** Theme-Werte als `ThemeValues` (code-kit `theme-roles`, `print-profile` lesen sie weiter). Baustein 3 der Theme-Quelle (Runde C, Welle 42). Welches Theme, entscheidet der
  *  Aufrufer (`theme-source-store`).
@@ -235,8 +236,12 @@ function saveMark(app: ActiveThemeProbeOptions["app"], value: string | null): vo
   try { app?.saveLocalStorage(CRASH_MARK_KEY, value); } catch { /* ohne Speicher keine Sperre */ }
 }
 
-/** Das aktive Theme: die laufende Variante aus dem Fenster, die andere aus den Deklarationen; siehe Modulkopf. Wirft nie. */
+/** Das aktive Theme: die laufende Variante aus dem Fenster, die andere aus den Deklarationen; siehe Modulkopf. Farben, die ein Plugin nur am Bildschirm darüberlegt (`document-sheets`), zählen nicht dazu. Wirft nie. */
 export function probeActiveTheme(options: ActiveThemeProbeOptions): Promise<ProbedTheme> {
+  return Promise.resolve(withoutOverlaySheets(options.doc, () => readActiveTheme(options)));
+}
+
+function readActiveTheme(options: ActiveThemeProbeOptions): ProbedTheme {
   const { doc } = options;
   const css = options.css ?? "";
   const declared = readThemeVars(css);
@@ -267,5 +272,5 @@ export function probeActiveTheme(options: ActiveThemeProbeOptions): Promise<Prob
   out[other] = declared[other];
   out.evaluation[other] = "declarations";
   out.problems.push(`${other}: ${NOT_EVALUATED}`);
-  return Promise.resolve(out);
+  return out;
 }

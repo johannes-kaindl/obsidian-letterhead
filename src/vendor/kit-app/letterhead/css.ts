@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead — das CSS des Plugins (Welle 41): die eigenen Regeln, danach die Kit-Konstanten der Bausteine, die der Export zeichnet. Das Kit injiziert kein CSS: das Plugin kopiert `LETTERHEAD_CSS` mit Kopf in seine `styles.css`;
 // der Verdrahtungstest des Plugins vergleicht beide. Die eigentliche Brief-Gestaltung entsteht zur Laufzeit in `obsidian/html-engine.ts` und bleibt aus Obsidians CSS heraus.
 import { MODAL_TITLE_CSS } from "../../kit-obsidian/confirm";

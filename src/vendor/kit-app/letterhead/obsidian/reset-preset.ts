@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/reset-preset.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/reset-preset.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* "Reset custom CSS to the preset", for the button of the settings tab and for `letterhead:reset-css`: the current CSS goes to
    `custom-css-backup.css` next to the plugin first, and nothing changes when that fails. The consent is the caller's.
    The settings come as a getter: an external change (sync) replaces the settings object, and a held one would be written past. */

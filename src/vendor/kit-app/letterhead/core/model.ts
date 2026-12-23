@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings, styles ("Stile"), DIN geometry, and the letterhead ->
  *  kit-engine LayoutOptions bridge.
@@ -399,6 +399,8 @@ export interface StyleFonts {
   bold: string;
   italic: string;
   name: string;
+  /** Contact lines, return line, date line and field labels — monospaced in the technical style only. */
+  accent: string;
 }
 
 /* stilKey is optional because callers may pass a raw, unvalidated frontmatter
@@ -406,9 +408,9 @@ export interface StyleFonts {
    sans default, which is the intended behaviour for an unset style. */
 export function styleFonts(stilKey: string | undefined): StyleFonts {
   const k = normStil(stilKey);
-  if (k === 'klassisch') return { body: 'times', bold: 'timesB', italic: 'timesI', name: 'timesB' };
-  if (k === 'technisch') return { body: 'helv', bold: 'helvB', italic: 'helvI', name: 'courB' };
-  return { body: 'helv', bold: 'helvB', italic: 'helvI', name: 'helvB' };
+  if (k === 'klassisch') return { body: 'times', bold: 'timesB', italic: 'timesI', name: 'timesB', accent: 'times' };
+  if (k === 'technisch') return { body: 'helv', bold: 'helvB', italic: 'helvI', name: 'courB', accent: 'cour' };
+  return { body: 'helv', bold: 'helvB', italic: 'helvI', name: 'helvB', accent: 'helv' };
 }
 
 /* ------------------------------------------------------------------ *
@@ -436,8 +438,8 @@ export function bodyLayoutOptions(
   const tokens = resolveTokens(stilKey, settings, model.themeTokens);
   const sizePt = tokens.fontSizePt;
   const lineHeight = parseFloat(tokens.lineHeight) || DEFAULT_OPTIONS.fonts.lineHeight;
-  const fontChoice: FontChoice =
-    stilKey === 'klassisch' ? 'serif' : stilKey === 'technisch' ? 'mono' : 'sans';
+  // The technical style means monospaced accents (head, labels), not a monospaced letter: the text stays sans, as in the HTML preview.
+  const fontChoice: FontChoice = stilKey === 'klassisch' ? 'serif' : 'sans';
 
   return {
     ...DEFAULT_OPTIONS,

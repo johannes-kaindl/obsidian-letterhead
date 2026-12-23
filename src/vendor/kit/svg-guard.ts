@@ -1,4 +1,4 @@
-// vendored from code-kit@0.133.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.135.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CSS_RISKY, CSS_RISKY_PLAIN, DEFAULT_MAX_ATTRIBUTES, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
 import { cssFragmentIds, decodeFragmentId, parseCssDeclarations, parseCssRules, type CssRule } from "./css-rules";
 import { errorMessage } from "./error-message";
@@ -641,6 +641,59 @@ const SIZE_PROPERTIES: Readonly<Record<string, ReadonlySet<string>>> = {
   circle: new Set(["r"]),
   ellipse: new Set(["rx", "ry"]),
 };
+/** The geometry attributes of a shape that are lengths (the others take plain numbers). */
+const LENGTH_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = { rect: ["width", "height"], circle: ["r"], ellipse: ["rx", "ry"], line: ["x1", "y1", "x2", "y2"] };
+/** A unit that hangs on a font size (`em`, `ex`, `ch`, `cap`, `ic`, `lh` and the root forms `rem`, …), which the walk does not resolve. */
+const FONT_RELATIVE = /[\d.]r?(?:em|ex|ch|cap|ic|lh)(?![a-z])/i;
+/** `size-adjust` of an `@font-face` or `font-size-adjust` scale the glyphs away from the font size (`text-size-adjust` does not count). */
+const SIZE_ADJUST = /(?:^|[^-\w])(?:font-)?size-adjust\s*:/i;
+/** A dash period so short that every dashed shape counts `maxDashes`. */
+const WORST_DASH_PERIOD = 1e-9;
+/** Do these declarations set the size of a box? */
+function sizes(decls: ReadonlyArray<readonly [string, string]>): boolean {
+  return decls.some(([n]) => /^(?:width|height|inline-size|block-size)$/i.test(n));
+}
+
+/** The smallest length a percentage (of a dash) can be of: the normalized diagonal of the smallest viewport, whichever content it holds (the root,
+ *  inner `<svg>`, `<symbol>`, `<marker>`, `<pattern>`, and what a `<use>` sizes). 0 when one of them cannot be read. */
+function percentBasis(all: readonly Element[], byId: ReadonlyMap<string, Element>, box: { boxW: number; boxH: number }, cssSizes: boolean): number {
+  const root = all[0];
+  const used = new Set(all.filter((el) => el.localName === "use").flatMap((el) => hrefTargets(el, byId)));
+  const plain = (raw: string | null): number => {
+    const t = (raw ?? "").trim();
+    return /^(?:\d*\.\d+|\d+\.?)(?:e[+-]?\d+)?(?:px)?$/.test(t) ? parseFloat(t) : 0;
+  };
+  const diagonal = (w: number, h: number): number => Math.sqrt((w * w + h * h) / 2);
+  let min = Infinity;
+  for (const el of all) {
+    const name = el.namespaceURI === SVG_NS ? el.localName : "";
+    const vb = parseViewBox(el.getAttribute("viewBox"));
+    if (el === root) {
+      if (vb !== null) min = Math.min(min, diagonal(vb.w, vb.h));
+      else {
+        // a side that is given and cannot be read (`.006in`, `.04em`, `50%`) can be any length: a percentage is then of nothing (basis 0)
+        const side = (n: "width" | "height", missing: number): number => { const t = (el.getAttribute(n) ?? "").trim(); return t === "" || t === "100%" ? missing : plain(t); };
+        const w = side("width", box.boxW), h = side("height", box.boxH);
+        min = Math.min(min, cssSizes || w === 0 || h === 0 ? 0 : diagonal(w, h));
+      }
+      continue;
+    }
+    if (name === "symbol" && !used.has(el)) continue; // never drawn
+    if ((name === "svg" || name === "symbol" || name === "marker" || name === "pattern") && vb !== null) { min = Math.min(min, diagonal(vb.w, vb.h)); continue; }
+    // without a viewBox: what the element (or the `<use>` that draws it) is given; nothing given means the viewport around it
+    const names = name === "marker" ? ["markerWidth", "markerHeight"] : name === "svg" || name === "symbol" || (name === "use" && hrefTargets(el, byId).some((to) => to.localName === "svg" || to.localName === "symbol")) ? ["width", "height"] : null;
+    if (names === null) continue;
+    if (cssSizes) return 0;
+    const given = names.map((n) => el.getAttribute(n));
+    if (name === "marker") { min = Math.min(min, diagonal(given[0] === null ? 3 : plain(given[0] ?? null), given[1] === null ? 3 : plain(given[1] ?? null))); continue; }
+    if (given.every((g) => g === null || g.trim() === "100%")) continue;
+    const [w = 0, h = 0] = given.map((g) => plain(g));
+    if (given.some((g) => g !== null && g.trim() !== "100%" && plain(g) === 0)) return 0;
+    min = Math.min(min, diagonal(w, h));
+  }
+  return min;
+}
+
 /** A selector list that reaches no shape. */
 const ROOT_ONLY_SELECTOR = /^\s*(?:svg|:root)\s*(?:,\s*(?:svg|:root)\s*)*$/i;
 
@@ -854,7 +907,7 @@ function userLength(raw: string | null, basis: number): number {
  *  not evaluated, so when any `<style>` sets one of them every shape counts as stroked with the largest width a sheet names, and so does a shape that is
  *  drawn through a reference (`use`, marker, pattern), which inherits from where it is used. A width that is not a plain length (`var()`, `calc()`) counts
  *  as the diagonal of the picture. */
-interface StrokeDoc { sheet: boolean; sheetWidth: number; sheetMiter: number; anyStroke: boolean; maxWidth: number; maxMiter: number; nonScaling: boolean; diag: number }
+interface StrokeDoc { innerViewport: boolean; sheet: boolean; sheetWidth: number; sheetMiter: number; anyStroke: boolean; maxWidth: number; maxMiter: number; nonScaling: boolean; diag: number }
 
 const STROKE_DECL = /(?:^|[;{\s])(stroke|stroke-width|stroke-miterlimit|vector-effect)\s*:\s*([^;}{]*)/gi;
 
@@ -887,9 +940,14 @@ function strokeDecls(el: Element): Map<string, string> {
   return out;
 }
 
-function strokeDocOf(all: Element[], diag: number): StrokeDoc {
-  const doc: StrokeDoc = { sheet: false, sheetWidth: 1, sheetMiter: 4, anyStroke: false, maxWidth: 1, maxMiter: 4, nonScaling: false, diag };
-  const width = (v: string): number => userLength(v, diag);
+/** A stroke width in user units; one that hangs on a font size, or on the viewport of an inner `<svg>` or `<symbol>`, counts as the picture's diagonal. */
+function strokeWidth(value: string, doc: Pick<StrokeDoc, "diag" | "innerViewport">): number {
+  return FONT_RELATIVE.test(value) || (doc.innerViewport && value.includes("%")) ? doc.diag : userLength(value, doc.diag);
+}
+
+function strokeDocOf(all: Element[], diag: number, innerViewport: boolean): StrokeDoc {
+  const doc: StrokeDoc = { innerViewport, sheet: false, sheetWidth: 1, sheetMiter: 4, anyStroke: false, maxWidth: 1, maxMiter: 4, nonScaling: false, diag };
+  const width = (v: string): number => strokeWidth(v, doc);
   for (const el of all) {
     if (el.namespaceURI === SVG_NS && el.localName === "style") {
       for (const m of (el.textContent ?? "").matchAll(STROKE_DECL)) {
@@ -923,7 +981,7 @@ function strokeOf(el: Element, doc: StrokeDoc, viaReference: boolean): { width: 
   }
   const stroked = (stroke !== undefined && stroke.trim().toLowerCase() !== "none") || doc.sheet || (viaReference && doc.anyStroke);
   if (!stroked) return null;
-  let w = width === undefined ? 1 : userLength(width, doc.diag);
+  let w = width === undefined ? 1 : strokeWidth(width, doc);
   let m = miter === undefined ? 4 : (numbers(miter)[0] ?? doc.diag);
   if (doc.sheet) { w = Math.max(w, doc.sheetWidth); m = Math.max(m, doc.sheetMiter); }
   if (viaReference) { w = Math.max(w, doc.maxWidth); m = Math.max(m, doc.maxMiter); }
@@ -983,20 +1041,24 @@ function shapeOutline(el: Element, ctx: Context): number {
 
 /** Period of a `stroke-dasharray` in user units: the sum of the list (an odd list is repeated); 0 when there is no dash. What it cannot read
  *  (`%`, `calc()`, a unit) counts as a period of 0.01, the worst case. */
-function dashPeriod(value: string): number {
-  const v = value.trim().toLowerCase();
-  if (v === "" || v === "none") return 0;
+/** `percentBasis` is the smallest length a percentage in this document can be of (0: unknown). What cannot be read (`em`, `calc()`, such a percentage)
+ *  makes the dashes countless: under an enlargement any guessed length is far too long. */
+function dashPeriod(value: string, percentBasis: number): number {
+  const v = value.trim().toLowerCase().replace(/\s*!\s*important$/, "");
+  if (v === "" || v === "none" || v === "initial") return 0;
   const parts = v.split(/[\s,]+/).filter((t) => t !== "");
   let sum = 0;
   let unreadable = false;
   for (const t of parts) {
-    const m = /^([+-]?(?:\d*\.\d+|\d+\.?)(?:e[+-]?\d+)?)(?:px)?$/.exec(t);
-    if (m === null) { unreadable = true; continue; }
-    const x = Number(m[1]);
+    const m = /^([+-]?(?:\d*\.\d+|\d+\.?)(?:e[+-]?\d+)?)(px|pt|pc|mm|cm|in|q|%)?$/.exec(t);
+    const unit = m?.[2] ?? "";
+    const factor = unit === "%" ? percentBasis / 100 : (LENGTH_UNIT_PX[unit] ?? 1);
+    if (m === null || factor === 0) { unreadable = true; continue; }
+    const x = Number(m[1]) * factor;
     if (x < 0) return 0;
     sum += x;
   }
-  if (unreadable) return 0.01;
+  if (unreadable) return WORST_DASH_PERIOD;
   if (parts.length % 2 === 1) sum *= 2;
   return sum > 0 ? sum : 0;
 }
@@ -1061,12 +1123,13 @@ const newEffect = (): Effect => ({ filters: [], fnCost: 0, masks: [], clips: [],
 
 /** What a value reads as, once: `var()` expanded, lower-cased, and what is derived from it. One value is read once, however many elements carry it. */
 interface Read { value: string; lc: string; ids?: string[]; fn?: number; bound?: number; dash?: number; shapes?: { refused: string | null; shapes: number }; reported?: true }
-interface Reader { customs: ReadonlyMap<string, string[]>; read: (raw: string) => Read | null }
-function makeReader(customs: ReadonlyMap<string, string[]>): Reader {
+interface Reader { customs: ReadonlyMap<string, string[]>; percentBasis: number; read: (raw: string) => Read | null }
+function makeReader(customs: ReadonlyMap<string, string[]>, percentBasis: number): Reader {
   const cache = new Map<string, Read | null>();
   const budget = { left: C.varWork };
   return {
     customs,
+    percentBasis,
     read(raw: string): Read | null {
       const known = cache.get(raw);
       if (known !== undefined) return known;
@@ -1096,18 +1159,18 @@ function singleVar(raw: string): { name: string; fallback: string | null } | nul
 }
 
 /** The period of a dash array that comes through `var()`: of the values the custom property has in the document the smallest counts, the cascade is not evaluated. */
-function dashOf(rd: Read, raw: string, customs: ReadonlyMap<string, string[]>): number {
+function dashOf(rd: Read, raw: string, { customs, percentBasis }: Reader): number {
   if (rd.dash !== undefined) return rd.dash;
   const one = singleVar(raw);
   let p: number;
-  if (one === null) p = dashPeriod(rd.value);
+  if (one === null) p = dashPeriod(rd.value, percentBasis);
   else {
     // (a custom property with too many values never gets here: `read` refused the value)
     const known = customs.get(one.name);
     // the fallback counts too: it applies wherever no declaration does
     const candidates = [...(known ?? []), ...(one.fallback !== null ? [one.fallback] : [])];
     p = 0;
-    for (const c of candidates) { const q = dashPeriod(c); if (q > 0 && (p === 0 || q < p)) p = q; }
+    for (const c of candidates) { const q = dashPeriod(c, percentBasis); if (q > 0 && (p === 0 || q < p)) p = q; }
   }
   rd.dash = p;
   return p;
@@ -1138,6 +1201,10 @@ function clipFunctions(value: string, kind: "clip" | "mask"): { refused: string 
  *  limits is a problem, not work. `null` when nothing in it is read. */
 function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reader, problems: SvgProblem[], element: string): Effect | null {
   let fx: Effect | null = null;
+  // of several declarations of one property in a block all count, each id as often as the one that names it most often (the later
+  // one may be invalid or lose to `!important`); collected here and written once, so many declarations stay linear
+  const filters = new Map<string, number>(), masks = new Map<string, number>(), clips = new Map<string, number>();
+  const markers: Partial<Record<keyof Effect["markers"], Set<string>>> = {};
   for (const [name, raw] of decls) {
     const kind = kindOf(name);
     if (kind === null || kind === "custom" || !isRelevant(name, raw, true)) continue;
@@ -1167,7 +1234,7 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
       case "scale": f.scaleBound = Math.max(f.scaleBound, lc === "none" ? 1 : /^[\d.\s+eE-]+$/.test(lc) ? largest(numbers(lc).map(Math.abs)) : 1000); break;
       case "blend": f.blend = blendCost(rd.value); break;
       case "isolation": f.isolated = true; break;
-      case "dash": { const p = dashOf(rd, raw, reader.customs); f.dash = f.dash === undefined || f.dash === 0 ? p : p === 0 ? f.dash : Math.min(f.dash, p); break; }
+      case "dash": { if (/^(?:inherit|unset|revert(?:-layer)?)$/.test(lc)) break; const p = dashOf(rd, raw, reader); f.dash = f.dash === undefined || f.dash === 0 ? p : p === 0 ? f.dash : Math.min(f.dash, p); break; }
       case "animation": f.animated = lc !== "none"; break;
       case "paint": {
         if (lc === "inherit" || lc === "unset" || lc === "revert") break;
@@ -1179,8 +1246,8 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
       }
       case "filter":
         // `inherit` takes the parent's filter (100 rects with filter="inherit" in a blurred <g> drew 5.4 s, counted as nothing); `unset` and `revert` are `none`
-        if (lc === "inherit") { f.inherit.filter = true; f.filters = []; f.fnCost = 0; break; }
-        f.filters = idsOf(); f.fnCost = rd.fn ??= cssFilterCost(rd.value); break;
+        if (lc === "inherit") { f.inherit.filter = true; break; }
+        mostOften(filters, idsOf()); f.fnCost = Math.max(f.fnCost, rd.fn ??= cssFilterCost(rd.value)); break;
       case "mask": case "clip": {
         const shape = (rd.shapes ??= clipFunctions(rd.value, kind));
         if (shape.refused !== null) {
@@ -1189,18 +1256,25 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
           rd.reported = true;
           break;
         }
-        if (lc === "inherit") { f.inherit[kind] = true; if (kind === "mask") f.masks = []; else { f.clips = []; f.clipShapes = 0; } break; }
+        if (lc === "inherit") { f.inherit[kind] = true; break; }
         // only the properties that name a mask image set the masks: a longhand such as `mask-repeat` after `mask: url(#m)` must not clear them
-        if (kind === "mask") { if (MASK_IMAGE_PROPERTIES.has(name.replace(/^-(?:webkit|moz)-/, ""))) f.masks = idsOf(); }
-        else { f.clips = idsOf(); f.clipShapes = shape.shapes; }
+        if (kind === "mask") { if (MASK_IMAGE_PROPERTIES.has(name.replace(/^-(?:webkit|moz)-/, ""))) mostOften(masks, idsOf()); }
+        else { mostOften(clips, idsOf()); f.clipShapes = Math.max(f.clipShapes, shape.shapes); }
         break;
       }
       default: {
         // marker, marker-start, marker-mid, marker-end
         if (lc !== "none" && lc !== "initial" && !lc.includes("url(")) break; // inherit, unset, revert: keep what the parent has
-        for (const slot of kind === "marker" ? (["marker-start", "marker-mid", "marker-end"] as const) : [kind]) f.markers[slot] = lc.includes("url(") ? idsOf() : [];
+        for (const slot of kind === "marker" ? (["marker-start", "marker-mid", "marker-end"] as const) : [kind]) {
+          const into = (markers[slot] ??= new Set());
+          if (lc.includes("url(")) for (const id of idsOf()) into.add(id);
+        }
       }
     }
+  }
+  if (fx !== null) {
+    fx.filters = occurrences(filters); fx.masks = occurrences(masks); fx.clips = occurrences(clips);
+    for (const slot of ["marker-start", "marker-mid", "marker-end"] as const) { const set = markers[slot]; if (set !== undefined) fx.markers[slot] = Array.from(set); }
   }
   return fx;
 }
@@ -1355,12 +1429,17 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
 
   // A size that CSS sets is not read: such a shape counts as large as the picture (outline, gradient area, dashes).
   const sheetNames = new Set(rules.flatMap((r) => (ROOT_ONLY_SELECTOR.test(r.selector) ? [] : r.decls.map(([n]) => n.toLowerCase()))));
+  // A length the walk cannot resolve counts the same way: in a font-relative unit, or a percentage where an inner `<svg>` or `<symbol>` sets another
+  // viewport (also for content that is only referenced from there, so for every percentage of such a document).
+  const innerViewport = all.some((el) => el !== root && el.namespaceURI === SVG_NS && (el.localName === "svg" || el.localName === "symbol"));
   for (const el of all) {
+    const lengths = el.namespaceURI === SVG_NS ? (LENGTH_ATTRIBUTES[el.localName] ?? []) : [];
+    if (lengths.some((n) => { const v = el.getAttribute(n) ?? ""; return FONT_RELATIVE.test(v) || (innerViewport && v.includes("%")); })) ctx.cssSized.add(el);
     const wanted = el.namespaceURI === SVG_NS ? SIZE_PROPERTIES[el.localName] : undefined;
     if (wanted !== undefined && ([...wanted].some((n) => sheetNames.has(n)) || (inline.get(el) ?? []).some(([n]) => wanted.has(n.toLowerCase())))) ctx.cssSized.add(el);
   }
 
-  const reader = makeReader(customs);
+  const reader = makeReader(customs, percentBasis(all, byId, ctx, sizes(rules.flatMap((r) => r.decls)) || Array.from(inline.values()).some(sizes)));
   let styleCost = 0;
   let relevantRules = 0;
   let pairs = 0;
@@ -1488,8 +1567,20 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
 
     if (m.fill === undefined) m.fill = pm?.fill;
     if (m.stroke === undefined) m.stroke = pm?.stroke;
-    if (m.dash === undefined) m.dash = pm?.dash;
-    for (const s of ["marker-start", "marker-mid", "marker-end"] as const) m.markers[s] ??= pm?.markers[s];
+    // what is inherited always counts, as for the paints: the element's own dash or marker may be invalid, lose to `!important` or
+    // hold only in print or on hover. Of two dash periods the smaller one, of the markers both.
+    const inheritedDash = pm?.dash ?? 0;
+    if (m.dash === undefined || (inheritedDash > 0 && (m.dash === 0 || inheritedDash < m.dash))) m.dash = pm?.dash;
+    for (const s of ["marker-start", "marker-mid", "marker-end"] as const) {
+      const own = m.markers[s], from = pm?.markers[s];
+      if (own === undefined || own.length === 0) m.markers[s] = from ?? own;
+      else if (from !== undefined && from.length > 0) {
+        m.markers[s] = [...new Set([...own, ...from])];
+        // the merged list is a new one: it counts towards the reference limit, so a deep chain of markers stays bounded
+        idTotal += (m.markers[s]?.length ?? 0) - own.length;
+      }
+    }
+    if (idTotal > C.maxEdges) return stop(`the document names more than ${String(C.maxEdges)} references`);
 
     // How many pixels one user unit is here: the root's scale, times every transform on the way, times what the walk cannot follow.
     const svgNs = el.namespaceURI === SVG_NS;
@@ -1604,7 +1695,7 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
   if (findCycle(root, edges)) return "cycle";
   addExtra(root, styleCost);
   const shape = (el: Element): boolean => el.namespaceURI === SVG_NS && SHAPES.has(el.localName) && el.localName !== "text";
-  const strokeDoc = strokeDocOf(all, Math.hypot(ctx.boxW, ctx.boxH));
+  const strokeDoc = strokeDocOf(all, Math.hypot(ctx.boxW, ctx.boxH), innerViewport);
   const mayBeRound = roundTest(all);
   const minDash = Array.from(merged.values()).reduce((min, m) => ((m.dash ?? 0) > 0 && (min === 0 || (m.dash ?? 0) < min) ? (m.dash ?? 0) : min), 0);
   // What is drawn into a layer (a mask, a filter, a blend mode, `isolation`, on the element or around it) is not cheap per row: none of it is sparse.
@@ -1669,6 +1760,7 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
   // Font sizes, parents first: `null` when unreadable. A style sheet that sets one is not matched to elements: the largest value it names counts.
   const sheetFonts = rules.flatMap((r) => r.decls.filter(([n]) => /^(?:font|font-size|all)$/i.test(n)).map(([n, v]) => (n.toLowerCase() === "font-size" ? plainFontSize(v) : null)));
   const fontOf = new Map<Element, number | null>();
+  const adjusted = all.some((el) => el.hasAttribute("font-size-adjust") || SIZE_ADJUST.test(el.getAttribute("style") ?? (el.localName === "style" ? el.textContent ?? "" : "")));
   for (const el of all) {
     const parent = el.parentElement;
     let size: number | null = parent === null ? DEFAULT_FONT_SIZE : (fontOf.get(parent) ?? null);
@@ -1691,7 +1783,7 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
     let size = fontOf.get(el) ?? null;
     if (size !== null && sheetFonts.length > 0) size = sheetFonts.reduce<number | null>((max, q) => (q === null || max === null ? null : Math.max(max, q)), size);
     for (let at: Element | null = el; at !== null && TEXT_ELEMENTS.has(at.localName); at = at.parentElement) if (/spacingAndGlyphs/i.test(at.getAttribute("lengthAdjust") ?? "")) size = null;
-    if (size === null) return n * picturePx;
+    if (size === null || adjusted) return n * picturePx;
     const stroke = stroked ? strokeOf(el, strokeDoc, via) : null;
     return n * Math.min(((size + (stroke?.width ?? 0)) * px) ** 2, picturePx);
   };

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/obsidian/external-link-icon.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/obsidian/external-link-icon.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Pfeilsymbol externer Links aus Obsidians eigenem Paket als data:-URL, für `externalLinkIconCss` (`pure/print-css`).
 //
 // Herkunft: obsidian-paperize `src/obsidian/export-desktop.ts` `loadExternalLinkIcon` (Commit 93a834b). Unterschiede, je mit Grund:

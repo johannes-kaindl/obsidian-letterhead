@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.164.0"
+      "ref": "0.164.2"
     },
     "code-kit": {
-      "ref": "0.133.0"
+      "ref": "0.135.0"
     }
   },
   "targets": [
@@ -138,7 +138,8 @@
         "mermaid-svg",
         "note-pdf-export",
         "raster-canvas",
-        "rasterize-svg"
+        "rasterize-svg",
+        "document-sheets"
       ],
       "rewrite": [
         [

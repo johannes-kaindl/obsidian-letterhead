@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.0, src/pure/pdf/comments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.2, src/pure/pdf/comments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kommentare eines Dokuments nummerieren (Randspalte, Redline-PDF). Kein DOM, kein `obsidian`-Import.
 import type { Block, Cell, Inline, ListItem, PdfComment } from './ir';
 
