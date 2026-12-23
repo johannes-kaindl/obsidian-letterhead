@@ -35,7 +35,9 @@ const NAMENSSCHRIFT: Record<Stil, RegExp> = { sachlich: /^Helvetica/, klassisch:
 export function pdfBefunde(weg: Weg, stil: Stil, text: string, schriften: PdfSchrift[]): string[] {
   const flach = text.replace(/\s+/g, ' ');
   const befunde: string[] = [];
-  for (const teil of [...EMPFAENGER, BETREFF]) if (!flach.includes(teil)) befunde.push(`Text ohne "${teil}"`);
+  // Stil C setzt Name und Betreff in Großbuchstaben; nur dort zählt die Schreibweise nicht.
+  const gleich = (t: string): string => (stil === 'technisch' ? t.toLowerCase() : t);
+  for (const teil of [...EMPFAENGER, BETREFF]) if (!gleich(flach).includes(gleich(teil))) befunde.push(`Text ohne "${teil}"`);
   if (absenderImPdf(flach) === null) befunde.push(`Text ohne "${ABSENDER}"`);
   if (schriften.length === 0) befunde.push('pdffonts nennt keine Schrift');
   if (weg === 'browser') {
@@ -51,7 +53,8 @@ export function pdfBefunde(weg: Weg, stil: Stil, text: string, schriften: PdfSch
 export interface Stueck { x: number; y: number; width: number; height: number; text: string }
 export interface Zeile { x: number; y: number; width: number; height: number; /** Höhe des Stücks, in dem der Anker beginnt: die Schrift auf dem Schirm. */ schrift: number }
 
-const ohneLeerraum = (t: string): string => t.replace(/\s+/g, '');
+/** Ohne Leerraum und Groß-/Kleinschreibung: Stil C setzt Name und Betreff in Großbuchstaben. */
+const ohneLeerraum = (t: string): string => t.replace(/\s+/g, '').toLowerCase();
 
 /**
  * Die oberste Zeile, in der `anker` steht und die ganz in `sicht` liegt. Der Betrachter zerlegt eine Zeile in mehrere Stücke, nicht zwingend in

@@ -24,6 +24,14 @@ describe('PDF-Prüfung der Store-Aufnahmen', () => {
     expect(absenderImPdf(gross)).toBe('EXAMPLE CO');
   });
 
+  it('nimmt den Betreff in Großbuchstaben nur beim Stil C an', () => {
+    const gross = TEXT.replace(BETREFF, BETREFF.toUpperCase());
+    expect(pdfBefunde('vektor', 'technisch', gross, leseSchriften(COURIER))).toEqual([]);
+    expect(pdfBefunde('vektor', 'sachlich', gross, leseSchriften(VEKTOR))).toEqual([`Text ohne "${BETREFF}"`]);
+    const sicht = { x: 0, y: 0, width: 600, height: 600 };
+    expect(findeZeile([{ x: 40, y: 100, width: 90, height: 13, text: BETREFF.toUpperCase() }], BETREFF, sicht)).not.toBeNull();
+  });
+
   it('meldet fehlenden Text und fehlende Schrift', () => {
     expect(pdfBefunde('browser', 'sachlich', '', []).length).toBe(EMPFAENGER.length + 3);
   });
