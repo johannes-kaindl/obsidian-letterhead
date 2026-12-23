@@ -28,6 +28,12 @@ recipient:
 
 The command **Insert letter frontmatter into note** scaffolds the main fields. All fields: [frontmatter reference](reference/frontmatter.md).
 
+## The whole letter prints smaller than expected
+
+**Cause:** an image in the letter body is wider than the page. The browser engine behind the desktop PDF and the print dialog then scales the whole page down to fit the widest element, so margins, frame and text all shrink together.
+
+**Fix:** either give the image a width in the note (`![[photo.png|400]]`), or cap all body images in **Custom CSS**: `.bk-body img { max-width: 100%; height: auto; }`.
+
 ## Printing is not possible
 
 > Letterhead: Printing is not possible.
