@@ -37,12 +37,12 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 - **Paginated preview:** shows the final A4 sheets including page breaks.
 - **DIN extras:** fold marks (105/210 mm or 87/192 mm), hole mark (148.5 mm), print-offset fine-tuning for the envelope window.
 - **No CSS required** — style and info line are plain settings; for fine-tuning there are documented CSS design tokens + a one-click commented preset.
-- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: an `http` or `https` image that your letter's body itself contains is loaded when you export (on the desktop with a 15 second limit per image); a letter without web images makes no request.
+- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: an `http` or `https` image that your letter's body itself contains is loaded when the letter is rendered, that is when you preview, print or export it (on a desktop export with a 15 second limit per image); a letter without web images makes no request.
 - TypeScript, esbuild-bundled, no runtime dependencies, mobile-ready (`isDesktopOnly: false`), AGPL-3.0.
 
 ## Requirements
 
-- **Obsidian 1.15.1 or newer** (desktop and mobile — the plugin is not desktop-only).
+- **Obsidian 1.16.2 or newer** (desktop and mobile — the plugin is not desktop-only).
 - **Desktop:** macOS, Windows or Linux. Export writes a PDF file with Obsidian's built-in browser engine; the operating system's print dialog is a separate command for paper.
 - **iPhone/iPad:** iOS/iPadOS. Export produces a vector PDF inside the plugin and hands it to the system share sheet.
 - **Nothing else.** No runtime dependencies, no Node or Electron APIs, no telemetry; without web images in the letter the plugin works fully offline.
@@ -97,7 +97,7 @@ The note body below the frontmatter is the letter text and is rendered as Markdo
 
 ## Command line
 
-Letterhead adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>` against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The exit code of the command line is 0 also when a call fails: an error is a line starting with `Error: ` on standard output, and with `format=json` an answer with `"ok": false`.
+Letterhead adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>` against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The exit code of the command line is 0 also when a call fails: an error is a line starting with `Error: ` on standard output, and with `format=json` an answer with `"ok": false`.
 
 | Command | Parameters | What it does |
 |---|---|---|
@@ -201,7 +201,7 @@ See [`docs/internal/architecture.md`](https://github.com/johannes-kaindl/obsidia
 
 ## Privacy & security
 
-Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for an `http` or `https` image that your letter's body contains (loaded at export; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. The only `btoa()` call embeds your configured logo as an inline `data:` URL. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
+Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for an `http` or `https` image that your letter's body contains (loaded when you preview, print or export the letter; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. The only `btoa()` call embeds your configured logo as an inline `data:` URL. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
 
 ## License
 

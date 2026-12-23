@@ -36,12 +36,12 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 - **Seitenechte Vorschau:** zeigt die fertigen A4-Blätter inklusive Seitenumbrüchen.
 - **DIN-Extras:** Faltmarken (105/210 mm bzw. 87/192 mm), Lochmarke (148,5 mm), Druckversatz-Feinjustierung fürs Kuvertfenster.
 - **Kein CSS nötig** — Stil und Infozeile direkt in den Einstellungen; für Feinschliff bleiben dokumentierte CSS-Design-Tokens + kommentiertes Preset auf Knopfdruck.
-- **Lokal, ohne Telemetrie** — kein Tracking und keine Server des Plugins; das Rendering läuft lokal (die Browser-Engine in Obsidian am Desktop, die eigene PDF-Engine auf dem Handy). Der einzige Netzverkehr: Ein `http`- oder `https`-Bild, das der Brieftext selbst enthält, wird beim Export geladen (am Desktop mit 15 Sekunden Frist je Bild); ein Brief ohne Web-Bilder stellt keine Anfrage.
+- **Lokal, ohne Telemetrie** — kein Tracking und keine Server des Plugins; das Rendering läuft lokal (die Browser-Engine in Obsidian am Desktop, die eigene PDF-Engine auf dem Handy). Der einzige Netzverkehr: Ein `http`- oder `https`-Bild, das der Brieftext selbst enthält, wird beim Rendern des Briefs geladen, also bei Vorschau, Druck und Export (beim Export am Desktop mit 15 Sekunden Frist je Bild); ein Brief ohne Web-Bilder stellt keine Anfrage.
 - TypeScript, per esbuild gebündelt, ohne Laufzeit-Abhängigkeiten, mobil-tauglich (`isDesktopOnly: false`), AGPL-3.0.
 
 ## Voraussetzungen
 
-- **Obsidian 1.15.1 oder neuer** (Desktop und Mobile — das Plugin ist nicht desktop-only).
+- **Obsidian 1.16.2 oder neuer** (Desktop und Mobile — das Plugin ist nicht desktop-only).
 - **Desktop:** macOS, Windows oder Linux. Der Export schreibt eine PDF-Datei mit der Browser-Engine in Obsidian; der Druckdialog des Betriebssystems ist ein eigener Befehl für Papier.
 - **iPhone/iPad:** iOS/iPadOS. Der Export erzeugt ein Vektor-PDF im Plugin und übergibt es dem System-Teilen-Menü.
 - **Sonst nichts.** Keine Laufzeit-Abhängigkeiten, keine Node- oder Electron-APIs, keine Telemetrie; ohne Web-Bilder im Brief arbeitet das Plugin vollständig offline.
@@ -96,7 +96,7 @@ Der Notiztext unter dem Frontmatter ist der Brieftext und wird als Markdown gere
 
 ## Kommandozeile
 
-Letterhead ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>` gegen die laufende Desktop-App, die Antworten sind englisch. In einem Vault, der nicht der Standard-Vault ist, steht `vault=<name>` **vor** dem Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile mit `Error: ` am Anfang auf der Standardausgabe, mit `format=json` eine Antwort mit `"ok": false`.
+Letterhead ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.16.2). Aufruf als `obsidian <befehl>` gegen die laufende Desktop-App, die Antworten sind englisch. In einem Vault, der nicht der Standard-Vault ist, steht `vault=<name>` **vor** dem Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile mit `Error: ` am Anfang auf der Standardausgabe, mit `format=json` eine Antwort mit `"ok": false`.
 
 | Befehl | Parameter | Was er tut |
 |---|---|---|
@@ -200,7 +200,7 @@ Vollständige Architektur-Hinweise stehen in [`docs/internal/architecture.md`](h
 
 ## Datenschutz & Sicherheit
 
-Letterhead läuft auf deinem Gerät: keine Telemetrie, kein Tracking, keine eigenen Server. Eine Netzanfrage entsteht nur für ein `http`- oder `https`-Bild, das der Brieftext enthält (beim Export geladen; ein Logo wird aus deinem Vault gelesen und nie geholt). Die Quelle ist TypeScript in `src/`, lesbar und prüfbar; `main.js` selbst ist Build-Output, keine committete Datei. Der einzige `btoa()`-Aufruf bettet dein konfiguriertes Logo als inline `data:`-URL ein. Über den Release-Workflow gebaute GitHub-Releases tragen eine Sigstore/SLSA-Build-Provenance-Attestation, die GitHub Actions frisch aus der getaggten Quelle erzeugt — prüfe mit `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`, dass das laufende `main.js` aus dieser Quelle stammt. 1.6.5 und 1.6.6 wurden nicht so gebaut und haben keine Attestation; sie liefern stattdessen `checksums.sha256`; [`SECURITY.de.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.de.md) erklärt, was welcher Weg belegt, wie du einen Build in der Zwischenzeit selbst prüfst und wie du Sicherheitslücken meldest.
+Letterhead läuft auf deinem Gerät: keine Telemetrie, kein Tracking, keine eigenen Server. Eine Netzanfrage entsteht nur für ein `http`- oder `https`-Bild, das der Brieftext enthält (bei Vorschau, Druck und Export geladen; ein Logo wird aus deinem Vault gelesen und nie geholt). Die Quelle ist TypeScript in `src/`, lesbar und prüfbar; `main.js` selbst ist Build-Output, keine committete Datei. Der einzige `btoa()`-Aufruf bettet dein konfiguriertes Logo als inline `data:`-URL ein. Über den Release-Workflow gebaute GitHub-Releases tragen eine Sigstore/SLSA-Build-Provenance-Attestation, die GitHub Actions frisch aus der getaggten Quelle erzeugt — prüfe mit `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`, dass das laufende `main.js` aus dieser Quelle stammt. 1.6.5 und 1.6.6 wurden nicht so gebaut und haben keine Attestation; sie liefern stattdessen `checksums.sha256`; [`SECURITY.de.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.de.md) erklärt, was welcher Weg belegt, wie du einen Build in der Zwischenzeit selbst prüfst und wie du Sicherheitslücken meldest.
 
 ## Lizenz
 
