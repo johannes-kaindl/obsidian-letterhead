@@ -6,7 +6,7 @@ recipient:
   - 00000 Sampletown
 subject: Quote 2026-42
 salutation: Dear Alex,
-date: "2026-10-03"
+date: "2026-10-10"
 our_ref: Q-42
 enclosures:
   - Price list

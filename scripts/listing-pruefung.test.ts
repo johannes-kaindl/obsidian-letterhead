@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { absenderImPdf, BETREFF, clipPx, EMPFAENGER, leseSchriften, pdfBefunde, STUFEN, TITEL } from './listing-pruefung';
+import { absenderImPdf, BETREFF, clipPx, EMPFAENGER, leseSchriften, PDF, pdfBefunde, STUFEN, TITEL } from './listing-pruefung';
 
 const KOPF = 'name type encoding emb sub uni object ID\n---- ---- -------- --- --- --- ---------\n';
 const DRUCK = `${KOPF}AAAAAA+Helvetica  CID TrueType  Identity-H  yes yes yes  7  0\n`;
@@ -31,6 +31,14 @@ describe('PDF-Prüfung der Store-Aufnahmen', () => {
   it('prüft gegen dieselben Zeilen, die in der Beispielnotiz stehen', () => {
     const notiz = readFileSync(join(__dirname, `../docs/images/fixture/listing/${TITEL}.md`), 'utf-8');
     for (const teil of [...EMPFAENGER, BETREFF]) expect(notiz).toContain(teil);
+  });
+
+  it('nennt im Dateinamen das Datum der Notiz, mit gleichem Tag und Monat', () => {
+    const notiz = readFileSync(join(__dirname, `../docs/images/fixture/listing/${TITEL}.md`), 'utf-8');
+    const [, datum = '', monat, tag] = /^date: "(\d{4}-(\d\d)-(\d\d))"$/m.exec(notiz) ?? [];
+    expect(PDF.startsWith(datum)).toBe(true);
+    // Obsidian zeigt die Eigenschaft als Monat/Tag, der Brief druckt Tag/Monat: nur so steht im Clip beides gleich da.
+    expect(tag).toBe(monat);
   });
 });
 

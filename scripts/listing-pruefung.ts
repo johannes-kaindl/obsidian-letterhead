@@ -8,7 +8,7 @@ export const EMPFAENGER = ['Alex Sample', 'Example Industries', '12 Sample Stree
 export const BETREFF = 'Quote 2026-42';
 export const ABSENDER = 'Example Co';
 /** Vorlage `{date} {recipient}` mit dem Datum der Notiz. */
-export const PDF = `2026-10-03 ${EMPFAENGER[0]}.pdf`;
+export const PDF = `2026-10-10 ${EMPFAENGER[0]}.pdf`;
 
 /** `browser`: Desktop-Druck (Chromium). `vektor`: die Engine, die auf iPhone und iPad läuft. */
 export type Weg = 'browser' | 'vektor';
