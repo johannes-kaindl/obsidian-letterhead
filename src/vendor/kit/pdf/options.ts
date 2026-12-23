@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/options.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/options.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/options.ts
 export type FontChoice = 'sans' | 'serif' | 'mono';
 
@@ -28,6 +28,8 @@ export interface LayoutOptions {
   pagination: PaginationOptions;
   // Farben je Callout-Typ (`#rrggbb`, Schlüssel: geschriebener Typ oder Grundtyp); fehlt ein Typ, gilt `CALLOUT_COLORS` aus `callout-kinds` (seit Welle 40).
   callout?: { colors?: Record<string, string> };
+  // Randspalte der Kommentare (`Inline.comment`). Sie entsteht nur, wenn das Dokument Kommentare trägt, und geht von der Textbreite ab; ohne Angabe 45 mm.
+  comments?: { widthMm?: number };
 }
 
 export const DEFAULT_OPTIONS: LayoutOptions = {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/wrap.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/wrap.ts
 // Pure PDF line wrapping (AFM-accurate). No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js
@@ -6,7 +6,8 @@
 import { textWidthPt } from './metrics';
 
 // Auszeichnung eines Laufs, die den Umbruch nicht verändert, aber Segmente trennt: das Layout zeichnet je Segment seine Linien und Farbe.
-export interface WrapStyle { strike?: boolean; underline?: boolean; color?: string }
+// `note` ist die Nummer einer Kommentar-Ziffer: sie wird nie allein in die nächste Zeile umbrochen und meldet dem Layout die Zeile als Anker.
+export interface WrapStyle { strike?: boolean; underline?: boolean; color?: string; background?: string; note?: number }
 export interface WrapRun extends WrapStyle { text: string; fontKey: string }
 export interface WrapSegment extends WrapStyle { text: string; fontKey: string; xPt: number }
 export interface WrapLine { segments: WrapSegment[]; widthPt: number }
@@ -21,7 +22,7 @@ type Tok = { w: string; fontKey: string; space: boolean; style: WrapStyle };
 
 // Nur gesetzte Eigenschaften: ein Segment ohne Auszeichnung behält genau die drei Schlüssel, die es immer hatte.
 export function wrapStyle(s: WrapStyle): WrapStyle {
-  return { ...(s.strike ? { strike: true } : {}), ...(s.underline ? { underline: true } : {}), ...(s.color ? { color: s.color } : {}) };
+  return { ...(s.strike ? { strike: true } : {}), ...(s.underline ? { underline: true } : {}), ...(s.color ? { color: s.color } : {}), ...(s.background ? { background: s.background } : {}), ...(s.note ? { note: s.note } : {}) };
 }
 
 export function wrapRuns(runs: WrapRun[], maxWidthPt: number, sizePt: number): WrapLine[] {
@@ -49,7 +50,7 @@ export function wrapRuns(runs: WrapRun[], maxWidthPt: number, sizePt: number): W
   for (const t of toks) {
     const tw = widthOf(t);
     if (t.space) { if (cur.length === 0) continue; cur.push(t); curW += tw; continue; }
-    if (curW + tw > maxWidthPt && cur.length > 0) {
+    if (curW + tw > maxWidthPt && cur.length > 0 && !t.style.note) {
       while (cur.length && cur[cur.length - 1]?.space) curW -= widthOf(cur.pop()!);
       lines.push(cur); cur = []; curW = 0;
     }
@@ -60,7 +61,7 @@ export function wrapRuns(runs: WrapRun[], maxWidthPt: number, sizePt: number): W
     const segs: WrapSegment[] = []; let x = 0;
     for (const t of lineToks) {
       const last = segs[segs.length - 1];
-      if (last && last.fontKey === t.fontKey && !last.strike === !t.style.strike && !last.underline === !t.style.underline && last.color === t.style.color) last.text += t.w;
+      if (last && last.fontKey === t.fontKey && !last.strike === !t.style.strike && !last.underline === !t.style.underline && last.color === t.style.color && last.background === t.style.background && last.note === t.style.note) last.text += t.w;
       else segs.push({ text: t.w, fontKey: t.fontKey, xPt: x, ...t.style });
       x += widthOf(t);
     }

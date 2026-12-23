@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -24,6 +24,8 @@
 import { Notice, Component, MarkdownRenderer, Platform, getFrontMatterInfo, normalizePath, parseYaml, type App, type Plugin, type TFile } from 'obsidian';
 
 import { layoutHead } from '../core/head-layout';
+import { drawNoteMermaid } from '../../../kit-obsidian/note-pdf-export';
+import { countDroppedChars } from '../../../kit/pdf/dropped-chars';
 import { layoutBody } from '../core/body-ir';
 import { domToIrSync, resolveImages } from '../../../kit/pdf/dom-to-ir';
 import { extractCodeBlocks, parseCodePlaceholder } from '../../../kit/pdf/code-blocks';
@@ -140,6 +142,8 @@ export interface LetterExport {
   logoMissing: boolean;
   /** Blocks of the text the vector engine could only simplify. */
   simplified: number;
+  /** Zeichen, die der Standardschrift fehlen und nirgends im PDF stehen (nur Vektor-Engine). */
+  droppedChars: number;
   /** The theme the letter took values from; `null`: the letter style as it is. */
   themeName: string | null;
   themeProblems: ExportThemeProblem[];
@@ -218,6 +222,7 @@ export class LetterheadApp {
   }
 
   /** Vorgaben und Migrationen auf das Gespeicherte; `true`, wenn eine Migration etwas umgeschrieben hat. */
+  // Bewusst `mergeSettings` statt `validateSettings`: unbekannte Schlüssel (aus einer neueren Version, per Sync) bleiben erhalten, und die Migrationen lesen die Altschlüssel.
   private readSettings(data: Partial<LetterheadSettings> & Record<string, unknown>): boolean {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
     this.settings.sender = Object.assign({}, DEFAULT_SETTINGS.sender, (data.sender as object) || {});
@@ -487,7 +492,7 @@ export class LetterheadApp {
 
   /* ---- vector PDF: merge head pass + body pass into one writer ---- */
 
-  async buildPdfBytes(model: LetterModelResolved, report?: { simplified: number }): Promise<Uint8Array> {
+  async buildPdfBytes(model: LetterModelResolved, report?: { simplified: number; droppedChars: number }): Promise<Uint8Array> {
     const settings = this.settingsFor(model);
 
     // 1. Logo first: its drawn size places the sender name next to it (showNameWithLogo).
@@ -551,7 +556,8 @@ export class LetterheadApp {
       await withTimeout(MarkdownRenderer.render(this.app, markdown, holder, model.sourcePath || '', comp), RENDER_NOTE_TIMEOUT_MS, realClock);
       const ex = domToIrSync(holder, { codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'), placeholders });
       const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
-      bodyBlocks = res.blocks;
+      // Mermaid als Bild wie im Vektor-Weg des Kits; was nicht gelingt, bleibt Codekasten.
+      bodyBlocks = await drawNoteMermaid(res.blocks, () => Promise.resolve());
       simplified = ex.unsupportedCount + res.unsupportedAdded;
     } finally {
       comp.unload();
@@ -563,6 +569,9 @@ export class LetterheadApp {
     // Degradation surfaces as a Notice (replaces the old HTML/print fallback).
     if (simplified > 0) new Notice(t('notice_simplified', { n: simplified }));
     if (report) report.simplified = simplified;
+    const droppedChars = countDroppedChars(bodyBlocks, headOps.flatMap((o) => (o.kind === 'text' ? [o.str] : [])));
+    if (droppedChars > 0) new Notice(t('notice_dropped_chars', { n: droppedChars }));
+    if (report) report.droppedChars = droppedChars;
 
     // 6. Merge head + body ops into one writer.
     const pageCount = Math.max(1, body.pageCount);
@@ -650,7 +659,7 @@ export class LetterheadApp {
   /** Resolves, draws and saves the letter of one note: what both export commands and both export actions at the CLI run. */
   async exportNote(file: TFile, way: ExportWay): Promise<LetterExport> {
     const m = await this.resolveNote(file);
-    const report = { simplified: 0 };
+    const report = { simplified: 0, droppedChars: 0 };
     let engine: PdfEngine = 'vector';
     let browserFailure: string | null = null;
     const vector = (): Promise<Uint8Array> => this.buildPdfBytes(m, report);
@@ -671,6 +680,7 @@ export class LetterheadApp {
       recipientMissing: m.recipient.length === 0,
       logoMissing: this.settings.showLogo && (this.settings.logoPath || '').trim() !== '' && m.logo === '',
       simplified: report.simplified,
+      droppedChars: report.droppedChars,
       themeName: m.themeName,
       themeProblems: m.themeProblems,
     };

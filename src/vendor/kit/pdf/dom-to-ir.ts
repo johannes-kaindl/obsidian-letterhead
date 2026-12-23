@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Block, Inline, ListItem, Cell, Align } from './ir';
 import type { ExtractedCode } from './code-blocks';
 
@@ -122,13 +122,16 @@ function imageBlock(img: Element): Extract<Block, { type: 'image' }> {
 }
 
 // The line decorations of a run as keys that exist only when set, so a document without them yields the same IR as before.
-const decoration = (ctx: { strike?: boolean; underline?: boolean }): { strike?: true; underline?: true } =>
-  ({ ...(ctx.strike ? { strike: true as const } : {}), ...(ctx.underline ? { underline: true as const } : {}) });
+/** Hintergrund eines `<mark>` (Obsidian `==…==`). */
+export const MARK_BACKGROUND = '#fff2a8';
+
+const decoration = (ctx: { strike?: boolean; underline?: boolean; mark?: boolean }): { strike?: true; underline?: true; background?: string } =>
+  ({ ...(ctx.strike ? { strike: true as const } : {}), ...(ctx.underline ? { underline: true as const } : {}), ...(ctx.mark ? { background: MARK_BACKGROUND } : {}) });
 
 // Inline runs (bold/italic/code/link, strike for del/s, underline for ins/u) from an element's descendants. `imageText`: a table
 // cell has no room for an image block, so an image there becomes a visible `[Bild: alt]`
 // run instead of vanishing (paperize-w8, 2026-09-25). Elsewhere images become blocks.
-function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string; strike?: boolean; underline?: boolean; embed?: boolean }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
+function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boolean; link?: string; strike?: boolean; underline?: boolean; mark?: boolean; embed?: boolean }, acc: Inline[], ph: ResolvedPlaceholders, stats?: { graphics: number }, imageText = false): Inline[] {
   for (const c of Array.from(node.childNodes || [])) {
     if (isText(c)) {
       const txt = c.textContent || '';
@@ -155,6 +158,7 @@ function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boole
         link: nm === 'A' ? ((c as HTMLAnchorElement).getAttribute('href') || ctx.link) : ctx.link,
         strike: ctx.strike || nm === 'DEL' || nm === 'S',
         underline: ctx.underline || nm === 'INS' || nm === 'U',
+        mark: ctx.mark || nm === 'MARK',
         embed: ctx.embed || isEmbed(c as Element),
       };
       // Inside an embed every block starts on its own line (a list item or table cell has no room for blocks).
@@ -173,7 +177,7 @@ function mergeRuns(runs: Inline[]): Inline[] {
   for (const r of runs) {
     const last = out[out.length - 1];
     if (r.text === '\n') { out.push(r); continue; }
-    if (last && last.text !== '\n' && !!last.bold === !!r.bold && !!last.italic === !!r.italic && !!last.code === !!r.code && last.link === r.link && !!last.strike === !!r.strike && !!last.underline === !!r.underline) last.text += r.text;
+    if (last && last.text !== '\n' && !!last.bold === !!r.bold && !!last.italic === !!r.italic && !!last.code === !!r.code && last.link === r.link && !!last.strike === !!r.strike && !!last.underline === !!r.underline && last.background === r.background) last.text += r.text;
     else out.push({ ...r });
   }
   return out.filter((r) => r.text !== '');

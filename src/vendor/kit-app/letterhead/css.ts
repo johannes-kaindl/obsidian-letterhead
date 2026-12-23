@@ -1,6 +1,8 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead — das CSS des Plugins (Welle 41): die eigenen Regeln, danach die Kit-Konstanten der Bausteine, die der Export zeichnet. Das Kit injiziert kein CSS: das Plugin kopiert `LETTERHEAD_CSS` mit Kopf in seine `styles.css`;
 // der Verdrahtungstest des Plugins vergleicht beide. Die eigentliche Brief-Gestaltung entsteht zur Laufzeit in `obsidian/html-engine.ts` und bleibt aus Obsidians CSS heraus.
+import { MODAL_TITLE_CSS } from "../../kit-obsidian/confirm";
+import { NOTE_PDF_CSS } from "../../kit-obsidian/note-pdf-export";
 import { PRINT_FRAME_CSS } from "../../kit-obsidian/print-frame";
 import { PRINT_TO_PDF_CSS } from "../../kit-obsidian/print-to-pdf";
 import { RENDER_NOTE_CSS } from "../../kit-obsidian/render-note";
@@ -70,6 +72,7 @@ export const LETTERHEAD_OWN_CSS = `/* Briefkopf – in-app styles only.
 `;
 
 export const LETTERHEAD_CSS: string = [
+  MODAL_TITLE_CSS.trim(),
   LETTERHEAD_OWN_CSS,
   "/* Blockzeile in den Einstellungen: Innenabstand und Trennlinie in der Kartengruppe (Kit: SETTING_BODY_HOST_CSS); die eigene Regel .bk-settings-host entfiel. */",
   SETTING_BODY_HOST_CSS.trim(),
@@ -85,4 +88,6 @@ export const LETTERHEAD_CSS: string = [
   "/* Einstellungsseite aus Bereichen: Warnzeile unter der Schwelle (Kit: SETTINGS_OVERVIEW_CSS) und Vorschau des Dateinamen-Schemas (Kit: SETTING_STATUS_CSS). */",
   SETTINGS_OVERVIEW_CSS.trim(),
   SETTING_STATUS_CSS.trim(),
+  "/* Probe-Element für die Seitenfarben (Kit: NOTE_PDF_CSS), mitgezogen mit dem Mermaid-Zeichnen. */",
+  NOTE_PDF_CSS.trim(),
 ].join("\n") + "\n";

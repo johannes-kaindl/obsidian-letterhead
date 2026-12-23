@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for

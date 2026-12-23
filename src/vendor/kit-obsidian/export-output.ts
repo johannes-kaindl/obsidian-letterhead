@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ziel der Ausgabe, Schreiber (Welle 36, h2b, Bestellung 13 der Design-Linie hypertext; gehoben aus epub-exporter@e6f3a42 `src/obsidian/output.ts` `writeEpub`).
 //
 // Nimmt Bytes, einen Basisnamen und eines der vier Ziele (`OutputDestination`, reiner Teil in `src/pure/output-target.ts`) und schreibt:
@@ -18,11 +18,13 @@
 // seine Meldungen (Fertig, Fehler) selbst, wie bisher.
 // Offene Blätter (gemessen 1.15.1, Pilot `export-ersetzen-offen`): der Weg tauscht per `rename`, das Blatt folgt der Datei nach `.prev` und wird beim Entfernen zu einem leeren Tab. `writeExportOutput` merkt sich deshalb
 // vor dem Ersetzen die Blätter auf dem Zielpfad und öffnet darin danach wieder dieselbe Ansicht. Nicht über `vault.modifyBinary`: das schriebe in die Zieldatei und gäbe die Abbruchsicherheit auf.
+// Vorher speichert er offene `TextFileView`s auf dem Zielpfad (json, shapes, …), damit ein verzögertes Speichern den Export nicht trifft und der ersetzte Stand vollständig war; scheitert das, wird nicht geschrieben.
 // `.md` und `.canvas` lehnt der Schreiber in den Vault-Zielen mit `{ ok: false }` ab (Grund am Prüfpunkt); `share` geht in einen versteckten Ordner ohne Blatt und bleibt frei.
 // Wirft nie: ein Fehler des Adapters kommt als `{ ok: false, message }`; die Zieldatei ist dann unberührt oder die alte Fassung liegt vollständig vor (Weg und Abbruchpunkte: `replace-file-safely.ts`).
 import type { App, ViewState, Workspace, WorkspaceLeaf } from "obsidian";
 import { firstFreeNameAsync } from "../kit/filename-policy";
 import { errorMessage } from "../kit/error-message";
+import { withTimeout, type TimeoutTimers } from "../kit/timeout";
 import { outputFileName, resolveOutputPath, type OutputDestination } from "../kit/output-target";
 import { pathReserved, reservePath } from "./path-reservation";
 import { replaceFileSafely } from "./replace-file-safely";
@@ -63,20 +65,25 @@ type LeafGroup = { children?: unknown[]; containerEl?: HTMLElement };
 
 /** Merkt die Blätter, die `path` zeigen (auch Hintergrund-Tabs und Popouts); die Rückgabe öffnet darin wieder dieselbe Ansicht. Ein leer gewordenes Blatt neben weiteren Tabs entfernt Obsidian aus der Gruppe
  *  (gemessen 1.15.1): es entsteht dann an seiner Stelle neu. Was vorn lag, liegt danach wieder vorn. Ohne `workspace` (Tests, kein Fenster) ohne Wirkung. */
-function keepLeavesOn(app: App, path: string): () => Promise<void> {
+function keepLeavesOn(app: App, path: string): (() => Promise<void>) | null {
   const workspace = (app as Partial<App>).workspace;
   const held: { leaf: WorkspaceLeaf; state: ViewState; eState: unknown; shown: boolean; group: LeafGroup | undefined; index: number }[] = [];
+  const key = path.toLowerCase();
   // Das Merken ist Komfort: wirft ein fremder View-Typ, wird ohne Wiederöffnen geschrieben statt gar nicht.
   try {
     workspace?.iterateAllLeaves((leaf) => {
       const state = leaf.getViewState();
-      if (state.state?.file !== path) return;
+      const file = state.state?.file;
+      if (typeof file !== "string" || file.toLowerCase() !== key) return;
       const group = leaf.parent as unknown as LeafGroup | undefined;
-      held.push({ leaf, state, eState: leaf.getEphemeralState() as unknown, shown: leaf.view.containerEl.isShown(), group, index: Math.max(0, group?.children?.indexOf(leaf) ?? 0) });
+      // Geöffnet wird unter dem geschriebenen Pfad, auch wenn das Blatt ihn anders schrieb.
+      held.push({ leaf, state: { ...state, state: { ...state.state, file: path } }, eState: leaf.getEphemeralState() as unknown, shown: leaf.view.containerEl.isShown(), group, index: Math.max(0, group?.children?.indexOf(leaf) ?? 0) });
     });
   } catch {
     held.length = 0;
   }
+  // Nichts zu öffnen: auch nichts, worauf mit Zeitgrenze gewartet wird.
+  if (held.length === 0) return null;
   return async () => {
     if (workspace === undefined) return;
     const front: WorkspaceLeaf[] = [];
@@ -89,7 +96,8 @@ function keepLeavesOn(app: App, path: string): () => Promise<void> {
             ? workspace.createLeafInParent(group as unknown as Parameters<Workspace["createLeafInParent"]>[0], Math.min(index, group.children?.length ?? 0))
             : workspace.getLeaf("tab");
         }
-        if (leaf.getViewState().state?.file !== path) await leaf.setViewState({ ...state, active: false }, eState);
+        const now = leaf.getViewState().state?.file;
+        if (typeof now !== "string" || now.toLowerCase() !== key) await leaf.setViewState({ ...state, active: false }, eState);
         if (shown) front.push(leaf);
       } catch { /* bleibt zu */ }
     }
@@ -98,6 +106,35 @@ function keepLeavesOn(app: App, path: string): () => Promise<void> {
       try { await workspace.revealLeaf(leaf); } catch { /* bleibt hinten */ }
     }
   };
+}
+
+/** Was eine `TextFileView` vom Speichern zeigt (Form, nicht Klasse: auch fremde Kit-Stände und Test-Attrappen). */
+type SavingView = { file?: { path?: string } | null; save?: () => Promise<void>; getViewData?: () => string };
+
+/** Höchste Wartezeit auf das Speichern einer offenen Ansicht und auf einen anderen Export desselben Pfads; danach wird nicht geschrieben. */
+const SAVE_TIMEOUT_MS = 10_000;
+const RESERVE_TIMEOUT_MS = 30_000;
+const timers: TimeoutTimers = { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => { window.clearTimeout(id); } };
+
+/** Speichert vor dem Ersetzen jede offene `TextFileView` auf `path` (ohne Groß-/Kleinschreibung): ihre letzten Eingaben liegen sonst nur im Speicher, und das verzögerte Speichern träfe nach dem Tausch die falsche
+ *  Datei oder nichts mehr. `save` wartet ein laufendes Schreiben ab und schreibt nur bei Änderung (gelesen an Obsidian 1.16.2). Wirft, wenn das Speichern wirft oder nicht endet: dann wird nicht ersetzt. */
+async function saveOpenViews(app: App, path: string): Promise<void> {
+  const workspace = (app as Partial<App>).workspace;
+  const key = path.toLowerCase();
+  const views: SavingView[] = [];
+  try {
+    workspace?.iterateAllLeaves((leaf) => {
+      // Je Blatt: ein fremder View-Typ darf die übrigen nicht um das Speichern bringen.
+      try {
+        const view = leaf.view as unknown as SavingView | undefined;
+        if (typeof view?.save === "function" && typeof view.getViewData === "function" && view.file?.path?.toLowerCase() === key) views.push(view);
+      } catch { /* dieses Blatt nicht */ }
+    });
+  } catch { /* die bis dahin gefundenen werden gespeichert */ }
+  for (const view of views) {
+    const saved = await withTimeout(Promise.resolve(view.save?.()), SAVE_TIMEOUT_MS, timers);
+    if (saved.timedOut) throw new Error("Die offene Ansicht hat nicht gespeichert; nicht ersetzt.");
+  }
 }
 
 /** Versuche, einen freien, reservierbaren Pfad zu bekommen, bevor aufgegeben wird (jeder Fehlversuch heißt: ein anderer Export war schneller). */
@@ -185,16 +222,19 @@ export async function writeExportOutput(app: App, bytes: Uint8Array, o: ExportOu
       // Gleichzeitiges Ersetzen derselben Datei läuft nacheinander: wer den Pfad nicht bekommt, wartet auf die Freigabe.
       for (let i = 0; i < RESERVE_TRIES && release === null; i++) {
         release = reservePath(app, c.path);
-        if (release === null) await pathReserved(app, c.path);
+        const busy = release === null ? pathReserved(app, c.path) : null;
+        if (busy !== null && (await withTimeout(busy, RESERVE_TIMEOUT_MS, timers)).timedOut) break;
       }
       if (release === null) return { ok: false, message: "Der Ausgabepfad bleibt von einem anderen Export belegt." };
       chosen = c;
     }
     const replaced = await adapter.exists(chosen.path);
+    if (replaced) await saveOpenViews(app, chosen.path);
     const reopen = replaced ? keepLeavesOn(app, chosen.path) : null;
     const written = await replaceFileSafely(adapter, chosen.path, bytes);
     // Nur nach Erfolg: sonst lenkte das Wiederöffnen ein Blatt, das der `.prev` gefolgt ist, auf einen Pfad ohne Datei.
-    if (written.ok) await reopen?.();
+    // Die Reservierung hält bis hierher (ein zweiter Export tauschte sonst unter dem Wiederöffnen); hängt ein Blatt, gilt der geschriebene Export trotzdem.
+    if (written.ok && reopen !== null) await withTimeout(reopen(), SAVE_TIMEOUT_MS, timers);
     if (!written.ok) return { ok: false, message: written.message };
     return { ok: true, destination: o.destination, path: chosen.path, replaced, baseName: chosen.baseName };
   } catch (e) {

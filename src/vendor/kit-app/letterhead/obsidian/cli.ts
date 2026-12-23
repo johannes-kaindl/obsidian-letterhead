@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
@@ -102,6 +102,7 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
       ...(done.recipientMissing ? [NO_RECIPIENT] : []),
       ...(done.logoMissing ? ["The logo could not be read: the letter has none."] : []),
       ...(done.simplified > 0 ? [`Blocks of the text the vector engine simplified: ${done.simplified}.`] : []),
+      ...(done.droppedChars > 0 ? [`Characters missing from the PDF (not in the standard font): ${done.droppedChars}.`] : []),
       ...(theme === null ? [] : [`theme: ${theme}`]),
       ...themeProblems.map((p) => `theme: ${p}`),
     ],
@@ -110,7 +111,7 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
     data: {
       note: file.path, destination: cliDestinationName(app.outputMode()), engine: done.engine,
       ...(done.browserFailure === null ? {} : { browser_failure: done.browserFailure }),
-      recipient_missing: done.recipientMissing, logo_missing: done.logoMissing, simplified: done.simplified,
+      recipient_missing: done.recipientMissing, logo_missing: done.logoMissing, simplified: done.simplified, dropped_chars: done.droppedChars,
       theme, theme_problems: themeProblems,
     },
   };

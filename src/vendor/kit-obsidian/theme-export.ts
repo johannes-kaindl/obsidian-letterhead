@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { errorMessage } from "../kit/error-message";
 import type { ThemeCssFinding } from "../kit/theme-css-check";
-import { mapThemeValues, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";
+import { mapThemeValues, resolveThemeVar, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";
+export { resolveThemeVar };
 import type { ProbedTheme } from "./theme-probe";
 import { resolveThemeSettingStrings, themeCssFindingText, THEME_SETTING_STRINGS_DE, THEME_SETTING_STRINGS_EN, type ThemeSettingStrings, type ThemeSettingStringsOverride } from "./theme-settings";
 import type { ThemePickInput, ThemeSourceStore } from "./theme-source-store";
@@ -52,46 +53,6 @@ const VARIANTS: readonly ThemeVariant[] = ["light", "dark"];
 const COLOR_VARIABLES: ReadonlySet<string> = new Set(
   Object.entries(THEME_ROLE_VARIABLES).filter(([role]) => !role.startsWith("font")).flatMap(([, names]) => names as readonly string[]),
 );
-
-/** Verschachtelungstiefe, Zahl der Verweise je Wert und Länge jedes Zwischenergebnisses: zusammen beenden sie Zyklen und das Aufblähen durch doppelte Verweise. */
-const VAR_MAX_DEPTH = 10;
-const VAR_MAX_REFS = 64;
-const VAR_MAX_LENGTH = 1000;
-
-/** Ersetzt jedes `var(--name, rückfall)` in `value` durch den Wert aus `side`, auch innerhalb von Funktionen (`rgb(var(--x))`). Fehlt der Name oder lässt sich sein Wert nicht
- *  auflösen, gilt der Rückfallwert. `null`, wenn ein Verweis ohne beides bleibt, die Klammern nicht aufgehen oder eine Grenze reißt. Ein Wert ohne `var()` kommt getrimmt zurück.
- *  Prüft nicht, ob eine Farbe herauskommt. */
-export function resolveThemeVar(side: ReadonlyMap<string, string>, value: string): string | null {
-  let refs = 0;
-  const resolve = (text: string, depth: number): string | null => {
-    if (text.length > VAR_MAX_LENGTH) return null;
-    const open = /var\(/gi;
-    let out = "";
-    let done = 0;
-    for (let m = open.exec(text); m !== null; m = open.exec(text)) {
-      // Kein Lookbehind (iOS vor 16.4): `myvar(` ist kein Verweis.
-      if (m.index > 0 && /[\w-]/.test(text[m.index - 1] ?? "")) continue;
-      let level = 1;
-      let end = open.lastIndex;
-      for (; end < text.length && level > 0; end++) {
-        if (text[end] === "(") level++;
-        else if (text[end] === ")") level--;
-      }
-      const ref = level === 0 ? /^\s*(--[^\s,()]+)\s*(?:,([\s\S]*))?$/.exec(text.slice(open.lastIndex, end - 1)) : null;
-      if (ref === null || depth >= VAR_MAX_DEPTH || ++refs > VAR_MAX_REFS) return null;
-      const [, name = "", fallback] = ref;
-      const target = side.get(name);
-      const found = (target === undefined ? null : resolve(target, depth + 1)) ?? (fallback === undefined ? null : resolve(fallback, depth + 1));
-      if (found === null) return null;
-      out += text.slice(done, m.index) + found;
-      if (out.length > VAR_MAX_LENGTH) return null;
-      done = open.lastIndex = end;
-    }
-    out = (out + text.slice(done)).trim();
-    return out.length > VAR_MAX_LENGTH ? null : out;
-  };
-  return resolve(value, 0);
-}
 
 function withResolvedColors(values: ProbedTheme): ProbedTheme {
   const out: ProbedTheme = { ...values };

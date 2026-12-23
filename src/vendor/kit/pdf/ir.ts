@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/ir.ts
 // Platform-free intermediate representation — the kit contract.
 export type Align = 'left' | 'center' | 'right';
@@ -13,8 +13,17 @@ export interface Inline {
   strike?: boolean;
   /** Unterstrichen (`<ins>`, `<u>`). */
   underline?: boolean;
+  /** Hintergrundfarbe (`#rrggbb`) hinter diesem Lauf (Markierung, `<mark>`). */
+  background?: string;
+  /** Kommentar zu diesem Lauf: nummeriert in der Randspalte, die Ziffer `[n]` steht hinter dem letzten Lauf mit demselben Objekt. Läufe, die eine Stelle gemeinsam kommentieren, tragen dasselbe Objekt. */
+  comment?: PdfComment;
   /** Farbe dieses Laufs (`#rrggbb`) für Text und Linien; ohne sie gilt die Farbe des Blocks. */
   color?: string;
+}
+
+export interface PdfComment {
+  text: string;
+  author?: string;
 }
 
 export interface ListItem {

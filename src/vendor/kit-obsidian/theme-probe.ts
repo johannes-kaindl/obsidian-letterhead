@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/obsidian/theme-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { errorMessage } from "../kit/error-message";
 import { parseCssRules, type CssRule } from "../kit/css-rules";
@@ -36,6 +36,9 @@ import type { ThemeValues, ThemeVariant } from "../kit/theme-roles";
  *  Konfigurationsordner.
  *
  *  **Rückfall im Fenster:** kein Wert, keine einzige der Variablen, die das Theme selbst mit festem Wert am `body` deklariert, oder das Summenbudget ist überschritten.
+ *
+ *  **Selektor- und Layout-Kosten** (gemessen 1.16.2, Welle 50, Last um 30 auf 18 Kernen; CSS ohne `var()`): das Lesen kostet mit 20 000 `:has()`-Regeln 235 ms, mit 2 000 Regeln zu je 50 `:is()`-Gliedern 518 ms,
+ *  mit 200 000 Regeln (10 MB) 1,7 s, mit 800 `:has()`-Ketten 1,0 s. Die 10,6 s Stil-Neuberechnung der letzten Form trägt Obsidian selbst, sobald das Theme aktiv ist. Unter 3 s: keine eigene Grenze.
  *
  *  **Ergebnis:** Wert einer gelesenen Variable ist ihr ersetzter Text; ist er eine Farbe, die berechnete Farbe. Schriften bleiben die Liste aus der Variable. Variablen ohne
  *  Wert fehlen. Gemessen nur auf macOS in Obsidian 1.15.1; iPhone/iPad, Windows und Linux ungemessen. */

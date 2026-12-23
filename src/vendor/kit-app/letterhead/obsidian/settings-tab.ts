@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -66,7 +66,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
   constructor(app: App, host: LetterheadSettingTabHost) {
     super(app, host.plugin);
     this.host = host;
-    installSettingsOverviewRefresh(this, () => this.areas());
+    installSettingsOverviewRefresh(this, () => this.areas(), host.plugin);
   }
 
   /** The theme list of the tab; it is read when the tab draws and at each export, never at start. */
@@ -215,7 +215,15 @@ export class LetterheadSettingTab extends PluginSettingTab {
 
   /** Single source of truth for the page: the help row and the areas (kit overview). Called fresh on every render/update. */
   getSettingDefinitions(): SettingDefinitionItem[] {
-    return settingsOverviewDefinitions({ help: { repo: 'obsidian-letterhead' }, areas: this.areas(), lang: this.lang });
+    return settingsOverviewDefinitions({ help: { repo: 'obsidian-letterhead' }, areas: this.areas(), lang: this.lang, layout: {
+      tab: this,
+      value: () => this.host.settings.settingsLayout,
+      onChange: async (value) => {
+        const before = this.host.settings.settingsLayout;
+        this.host.settings.settingsLayout = value;
+        try { await this.host.saveSettings(); } catch (e) { this.host.settings.settingsLayout = before; throw e; }
+      },
+    } });
   }
 
   /** Reset the custom CSS to the commented preset — after a confirm, and only after the

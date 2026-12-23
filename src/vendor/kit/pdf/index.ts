@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/index.ts
 import { pageSizePt } from './geometry';
 import { PdfWriter } from './writer';
@@ -11,7 +11,10 @@ export * from './ir';
 export * from './options';
 export * from './dom-to-ir';
 export * from './code-blocks';
+export { countUnencodable } from './encoding';
+export * from './dropped-chars';
 export * from './callout-kinds';
+export { COMMENT_ACCENT } from './comments';
 export * from './outline';
 export { imageToJpeg } from './image';
 export { layoutDocument } from './layout';

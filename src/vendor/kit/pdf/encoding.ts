@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/encoding.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/encoding.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/encoding.ts
 // Pure PDF encoding helpers. No Obsidian, no DOM.
 // Ported from obsidian-letterhead/main.js
@@ -14,16 +14,19 @@ const WINANSI_HIGH: Record<number, number> = {
 
 /* Häufige, bedeutungstragende Nicht-WinAnsi-Symbole → ASCII-Fallback. Besser als
    Weglassen (Sinn bleibt) und besser als '?' (das las sich als Fehler). Alles
-   andere Unmappbare (Emoji, CJK, Piktogramme) wird stillschweigend weggelassen —
+   andere Unmappbare (Emoji, CJK, Piktogramme) wird weggelassen und von `countUnencodable` gezählt —
    in Core-14 nicht darstellbar, und '?'-Wüsten sind schlechter als sauberer Text. */
 const SYMBOL_ASCII: Record<number, string> = {
   0x2192: '->', 0x2190: '<-', 0x2194: '<->', 0x21D2: '=>', 0x21D0: '<=',
-  0x2265: '>=', 0x2264: '<=', 0x2260: '!=', 0x2248: '~'
+  0x2265: '>=', 0x2264: '<=', 0x2260: '!=', 0x2248: '~',
+  // Typografie, die eine Notiz (oder ein Modell) einstreut: geschützter Bindestrich, Minus und die Sonder-Leerzeichen sehen auf Papier wie ihre ASCII-Form aus.
+  0x2011: '-', 0x2212: '-',
+  0x2002: ' ', 0x2003: ' ', 0x2004: ' ', 0x2005: ' ', 0x2006: ' ', 0x2007: ' ', 0x2008: ' ', 0x2009: ' ', 0x200A: ' ', 0x202F: ' ', 0x205F: ' ', 0x3000: ' '
 };
 
 export function winAnsiBytes(str: string): number[] {
   const out: number[] = [];
-  const s = String(str == null ? '' : str);
+  const s = String(str == null ? '' : str).normalize('NFC'); // macOS legt "ü" oft als u + U+0308 ab: ohne NFC fiele der Umlautpunkt weg
   for (let i = 0; i < s.length; i++) {
     const cp = s.codePointAt(i);
     const hi = WINANSI_HIGH[cp!];
@@ -36,6 +39,16 @@ export function winAnsiBytes(str: string): number[] {
     // sonst: unmappbar → weglassen (kein '?')
   }
   return out;
+}
+
+/* Zeichen, deren Fehlen niemand sieht: Leerraum, Variantenwähler und Verbinder (Teil eines Emojis, das schon zählt), Hautfarben-Zusätze. */
+const INVISIBLE = /^[\s\p{Default_Ignorable_Code_Point}\p{Emoji_Modifier}]$/u;
+
+/** Wie viele sichtbare Zeichen (Codepoints) `winAnsiBytes` aus diesem Text wegließe: Emoji, CJK, Kyrillisch und alles andere außerhalb von Windows-1252 ohne ASCII-Ersatz. */
+export function countUnencodable(str: string): number {
+  let n = 0;
+  for (const ch of String(str == null ? '' : str).normalize('NFC')) if (!INVISIBLE.test(ch) && winAnsiBytes(ch).length === 0) n++;
+  return n;
 }
 
 export function pdfTextBytes(str: string): number[] {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.
@@ -19,6 +19,7 @@ const en = {
   notice_print_failed: 'Letterhead: Printing is not possible.',
   notice_browser_pdf_failed: 'Letterhead: The browser PDF failed, using the vector PDF instead.',
   notice_simplified: 'Letterhead: {n} element(s) were simplified for the PDF.',
+  notice_dropped_chars: 'Letterhead: {n} character(s) are missing from the PDF, the standard font does not have them.',
   modal_title: 'Letter preview',
   modal_export: 'Export PDF',
   modal_close: 'Close',
@@ -133,6 +134,7 @@ const de: Record<keyof typeof en, string> = {
   notice_print_failed: 'Letterhead: Druck nicht möglich.',
   notice_browser_pdf_failed: 'Letterhead: Das Browser-PDF ist fehlgeschlagen, es wird das Vektor-PDF erzeugt.',
   notice_simplified: 'Letterhead: {n} Element(e) wurden für das PDF vereinfacht.',
+  notice_dropped_chars: 'Letterhead: {n} Zeichen fehlen im PDF, die Standardschrift hat sie nicht.',
   modal_title: 'Brief-Vorschau',
   modal_export: 'PDF-Export',
   modal_close: 'Schließen',

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/layout.ts
 import { mmToPt, pageSizePt, hexToRgb01 } from './geometry';
 import { calloutColor } from './callout-kinds';
@@ -6,6 +6,7 @@ import { textWidthPt, decorationMetrics } from './metrics';
 import { wrapRuns, wrapStyle, WrapRun, WrapSegment } from './wrap';
 import { Block, Inline, inlineText } from './ir';
 import { LayoutOptions, fontSet } from './options';
+import { numberComments, COMMENT_ACCENT, type MarkedInline } from './comments';
 import type { HeadingMark } from './outline';
 
 export type DrawOp =
@@ -26,11 +27,16 @@ const TITLE_MUL = 1.7;
 const HEADING_SPACE_ABOVE_MUL = 0.55; // of the heading's own size
 const HEADING_CHAIN_DEPTH = 3; // the orphan lookahead follows at most this many headings in a row; beyond, the line proxy (an outline without text must not recurse into emptiness)
 
-export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResult {
+export function layoutDocument(source: Block[], options: LayoutOptions): LayoutResult {
+  const { doc, comments } = numberComments(source);
   const { wPt: PAGE_W, hPt: PAGE_H } = pageSizePt(options.page.size);
   const m = options.page.marginMm;
   const leftPt = mmToPt(m.left);
-  const rightEdge = PAGE_W - mmToPt(m.right);
+  const pageRight = PAGE_W - mmToPt(m.right);
+  // Randspalte nur bei Kommentaren; der Text endet dann vor ihr, Kopf- und Fußzeile behalten die Seitenränder.
+  const columnW = comments.length ? mmToPt(options.comments?.widthMm ?? 45) : 0;
+  const rightEdge = comments.length ? pageRight - columnW - mmToPt(4) : pageRight;
+  const anchors: { n: number; page: number; top: number }[] = [];
   // Einzug des umgebenden Kastens (Callout): Blöcke darin setzen Breite und Ränder aus diesen drei Aufrufen, nicht aus den Seitenrändern. Ohne Kasten sind beide 0 und die Werte bit-gleich zu `leftPt`, `rightEdge` und ihrer Differenz.
   let boxL = 0, boxR = 0;
   const curLeft = () => leftPt + boxL;
@@ -63,6 +69,9 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
   // One wrapped segment: its text and, if the run asks for them, the strike and underline rules across exactly its width. The run's own colour wins over the block's.
   const drawSegment = (x: number, yy: number, seg: WrapSegment, sz: number, blockRgb: [number, number, number]) => {
     const rgb = seg.color ? hexToRgb01(seg.color) : blockRgb;
+    // Die Fläche steht im Strom vor dem Text, sonst deckt sie ihn zu.
+    if (seg.background) ops.push({ page, kind: 'rect', x, y: yy - 0.22 * sz, w: textWidthPt(seg.fontKey, sz, seg.text), h: 1.1 * sz, rgb: hexToRgb01(seg.background) });
+    if (seg.note) anchors.push({ n: seg.note, page, top: yy + ASCENT * sz });
     T(x, yy, seg.text, seg.fontKey, sz, rgb);
     if (!seg.strike && !seg.underline) return;
     const dm = decorationMetrics(seg.fontKey);
@@ -369,7 +378,7 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
         emitInlines(b.inlines, sz, () => F.bold, TEXT, headingGapAfter, 0);
         // Ziel der Gliederung: die erste gezeichnete Zeile der Überschrift (sie kann auf der Folgeseite stehen, wenn der Umbruch davor fiel).
         const first = ops.slice(fromOp).find((o): o is Extract<DrawOp, { kind: 'text' }> => o.kind === 'text');
-        headings.push({ level: b.level, text: inlineText(b.inlines), page: first ? first.page : page, y: Math.min(PAGE_H, first ? first.y + (ASCENT + 0.3) * first.sizePt : y) }); // 0.3 Schriftgrößen Luft über der Zeile, damit der Leser sie nicht an der Fensterkante zeigt
+        headings.push({ level: b.level, text: inlineText(b.inlines.filter((r: MarkedInline) => !r.note)), page: first ? first.page : page, y: Math.min(PAGE_H, first ? first.y + (ASCENT + 0.3) * first.sizePt : y) }); // 0.3 Schriftgrößen Luft über der Zeile, damit der Leser sie nicht an der Fensterkante zeigt
         break;
       }
       case 'paragraph':
@@ -517,9 +526,33 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
     if (blk) renderBlock(blk, doc[i + 1], i);
   }
 
+  // Randspalte: jeder Kommentar beginnt auf der Höhe seiner Stelle oder unter dem vorigen; was unten nicht mehr passt, läuft auf die nächste Seite (nötigenfalls eine neue).
+  let lastPage = page;
+  if (comments.length) {
+    const sz = baseSize - 2;
+    const lh = sz * lineH;
+    const x = pageRight - columnW;
+    const accent = hexToRgb01(COMMENT_ACCENT);
+    let cp = 0, cy = followTop;
+    for (const a of anchors.sort((p, q) => p.n - q.n)) {
+      const c = comments[a.n - 1];
+      if (!c) continue;
+      if (a.page > cp || (a.page === cp && a.top < cy)) { cp = a.page; cy = a.top; }
+      const head: WrapRun[] = [{ text: `[${a.n}] `, fontKey: F.bold, color: COMMENT_ACCENT }, ...(c.author ? [{ text: `${c.author}: `, fontKey: F.bold }] : [])];
+      const lines = c.text.split('\n').flatMap((part, i) => wrapRuns([...(i === 0 ? head : []), { text: part, fontKey: F.body }], columnW, sz));
+      for (const ln of lines) {
+        if (cy - lh < bottomY) { cp += 1; cy = followTop; }
+        for (const seg of ln.segments) ops.push({ page: cp, kind: 'text', x: x + seg.xPt, y: cy - ASCENT * sz, str: seg.text, fontKey: seg.fontKey, sizePt: sz, rgb: seg.color ? accent : TEXT });
+        cy -= lh;
+      }
+      cy -= sz * 0.5;
+      lastPage = Math.max(lastPage, cp);
+    }
+  }
+
   // Page numbers (footer, centred) — drawn after content so pageCount is known.
   if (options.frame.pageNumbers) {
-    const pageCount = page + 1;
+    const pageCount = lastPage + 1;
     const sz = baseSize - 2;
     for (let p = 0; p < pageCount; p++) {
       const label = String(p + 1);
@@ -530,15 +563,15 @@ export function layoutDocument(doc: Block[], options: LayoutOptions): LayoutResu
 
   const hf = options.frame.runningHeaderFooter;
   if (hf) {
-    const pageCount = page + 1;
+    const pageCount = lastPage + 1;
     const sz = baseSize - 3;
     const yPos = hf.position === 'header' ? PAGE_H - mmToPt(m.top) + mmToPt(6) : bottomY - mmToPt(11);
     for (let p = 0; p < pageCount; p++) {
       if (hf.left) ops.push({ page: p, kind: 'text', x: leftPt, y: yPos, str: hf.left, fontKey: F.body, sizePt: sz, rgb: MUTED });
       if (hf.center) { const w = textWidthPt(F.body, sz, hf.center); ops.push({ page: p, kind: 'text', x: (PAGE_W - w) / 2, y: yPos, str: hf.center, fontKey: F.body, sizePt: sz, rgb: MUTED }); }
-      if (hf.right) { const w = textWidthPt(F.body, sz, hf.right); ops.push({ page: p, kind: 'text', x: rightEdge - w, y: yPos, str: hf.right, fontKey: F.body, sizePt: sz, rgb: MUTED }); }
+      if (hf.right) { const w = textWidthPt(F.body, sz, hf.right); ops.push({ page: p, kind: 'text', x: pageRight - w, y: yPos, str: hf.right, fontKey: F.body, sizePt: sz, rgb: MUTED }); }
     }
   }
 
-  return { pageCount: page + 1, ops, endPage: page, endY: y, headings };
+  return { pageCount: lastPage + 1, ops, endPage: page, endY: y, headings };
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.0, src/apps/letterhead/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings, styles ("Stile"), DIN geometry, and the letterhead ->
  *  kit-engine LayoutOptions bridge.
@@ -39,6 +39,8 @@ export interface SenderSettings {
 }
 
 export interface LetterheadSettings {
+  /** Aufbau der Einstellungsseite (Kit `settings-overview`); ein gemeinsamer Wert des Settings Assistant geht vor. */
+  settingsLayout: string;
   /** The LAYOUT of the letter ('din5008' | 'modern') — the colour theme is `letterTheme`. Called `theme` up to 1.14.x; `loadSettings` carries the old value over. */
   layout: string;
   stil: string;
@@ -75,6 +77,7 @@ export interface LetterheadSettings {
 }
 
 export const DEFAULT_SETTINGS: LetterheadSettings = {
+  settingsLayout: 'jump',
   layout: 'din5008',         // 'din5008' | 'modern'
   stil: 'sachlich',          // 'sachlich' | 'klassisch' | 'technisch'
   infozeile: 'vollstaendig', // 'vollstaendig' (Infoblock) | 'nurdatum' (Orts-/Datumszeile)

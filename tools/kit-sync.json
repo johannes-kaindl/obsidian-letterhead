@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.161.1"
+      "ref": "0.164.0"
     },
     "code-kit": {
-      "ref": "0.131.1"
+      "ref": "0.133.0"
     }
   },
   "targets": [
@@ -38,6 +38,10 @@
       "rewrite": [
         [
           "../vendor/code-kit/pure/",
+          "./"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "./"
         ]
       ]
@@ -86,7 +90,8 @@
         "iso-date",
         "list-summary",
         "string-list",
-        "validate-input"
+        "validate-input",
+        "svg-size"
       ]
     },
     {
@@ -128,7 +133,12 @@
         "cli-export",
         "external-settings",
         "plugin-dir",
-        "print-frame"
+        "print-frame",
+        "external-link-icon",
+        "mermaid-svg",
+        "note-pdf-export",
+        "raster-canvas",
+        "rasterize-svg"
       ],
       "rewrite": [
         [
@@ -137,6 +147,10 @@
         ],
         [
           "../pure/",
+          "../kit/"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "../kit/"
         ]
       ]
@@ -224,6 +238,21 @@
       "from": "src/testing",
       "modules": [
         "obsidian-mock"
+      ]
+    },
+    {
+      "dir": "src/vendor/kit",
+      "source": "code-kit",
+      "from": "src/ts/web",
+      "modules": [
+        "collect-css",
+        "svg-guard"
+      ],
+      "rewrite": [
+        [
+          "../pure/",
+          "./"
+        ]
       ]
     }
   ]
