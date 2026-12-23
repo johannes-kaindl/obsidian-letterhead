@@ -36,7 +36,7 @@ Ein Obsidian-Plugin, das aus einer Notiz einen professionell formatierten Gesch�
 - **Seitenechte Vorschau:** zeigt die fertigen A4-Blätter inklusive Seitenumbrüchen.
 - **DIN-Extras:** Faltmarken (105/210 mm bzw. 87/192 mm), Lochmarke (148,5 mm), Druckversatz-Feinjustierung fürs Kuvertfenster.
 - **Kein CSS nötig** — Stil und Infozeile direkt in den Einstellungen; für Feinschliff bleiben dokumentierte CSS-Design-Tokens + kommentiertes Preset auf Knopfdruck.
-- **Lokal, ohne Telemetrie** — kein Tracking und keine Server des Plugins; das Rendering läuft lokal (die Browser-Engine in Obsidian am Desktop, die eigene PDF-Engine auf dem Handy). Der einzige Netzverkehr: Ein `https`-Bild, das der Brieftext selbst enthält, wird beim Export geladen (am Desktop mit 15 Sekunden Frist je Bild); ein Brief ohne Web-Bilder stellt keine Anfrage.
+- **Lokal, ohne Telemetrie** — kein Tracking und keine Server des Plugins; das Rendering läuft lokal (die Browser-Engine in Obsidian am Desktop, die eigene PDF-Engine auf dem Handy). Der einzige Netzverkehr: Ein `http`- oder `https`-Bild, das der Brieftext selbst enthält, wird beim Export geladen (am Desktop mit 15 Sekunden Frist je Bild); ein Brief ohne Web-Bilder stellt keine Anfrage.
 - TypeScript, per esbuild gebündelt, ohne Laufzeit-Abhängigkeiten, mobil-tauglich (`isDesktopOnly: false`), AGPL-3.0.
 
 ## Voraussetzungen
@@ -134,7 +134,7 @@ $ obsidian letterhead:export path=letters/First.md dry-run format=json
 {"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
 ```
 
-- **Außer den Dateien in `paths`** legt ein Export die auf dem Weg zum Ziel fehlenden Ordner an (eigener Ordner, Anhangsordner), zeigt in der App dieselben Meldungen wie der Befehl und lädt `https`-Bilder, die der Brieftext enthält. Ein Probelauf legt nichts an, auch nicht den Anhangsordner; lässt sich der Pfad dort ausnahmsweise nicht nennen, ohne den Ordner anzulegen, wird der Probelauf abgelehnt und sagt das.
+- **Außer den Dateien in `paths`** legt ein Export die auf dem Weg zum Ziel fehlenden Ordner an (eigener Ordner, Anhangsordner), zeigt in der App dieselben Meldungen wie der Befehl und lädt `http`- und `https`-Bilder, die der Brieftext enthält. Ein Probelauf legt nichts an, auch nicht den Anhangsordner; lässt sich der Pfad dort ausnahmsweise nicht nennen, ohne den Ordner anzulegen, wird der Probelauf abgelehnt und sagt das.
 - **`insert-frontmatter` schreibt den ganzen Frontmatter-Block neu** (das ist Obsidians eigener Frontmatter-Schreiber): Die Werte bleiben, ein YAML-Kommentar im Block geht verloren. Ein Block, der kein gültiges YAML ist, wird abgelehnt und bleibt, wie er ist.
 - **Dauer:** Die Beispielbriefe, auch einer mit lokalem Bild, brauchten rund eine Sekunde. Lange Briefe und Briefe mit entfernten Bildern sind von der Kommandozeile aus nicht gemessen.
 
@@ -200,7 +200,7 @@ Vollständige Architektur-Hinweise stehen in [`docs/internal/architecture.md`](h
 
 ## Datenschutz & Sicherheit
 
-Letterhead läuft auf deinem Gerät: keine Telemetrie, kein Tracking, keine eigenen Server. Eine Netzanfrage entsteht nur für ein `https`-Bild, das der Brieftext enthält (beim Export geladen; ein Logo wird aus deinem Vault gelesen und nie geholt). Die Quelle ist TypeScript in `src/`, lesbar und prüfbar; `main.js` selbst ist Build-Output, keine committete Datei. Der einzige `btoa()`-Aufruf bettet dein konfiguriertes Logo als inline `data:`-URL ein. Über den Release-Workflow gebaute GitHub-Releases tragen eine Sigstore/SLSA-Build-Provenance-Attestation, die GitHub Actions frisch aus der getaggten Quelle erzeugt — prüfe mit `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`, dass das laufende `main.js` aus dieser Quelle stammt. 1.6.5 und 1.6.6 wurden nicht so gebaut und haben keine Attestation; sie liefern stattdessen `checksums.sha256`; [`SECURITY.de.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.de.md) erklärt, was welcher Weg belegt, wie du einen Build in der Zwischenzeit selbst prüfst und wie du Sicherheitslücken meldest.
+Letterhead läuft auf deinem Gerät: keine Telemetrie, kein Tracking, keine eigenen Server. Eine Netzanfrage entsteht nur für ein `http`- oder `https`-Bild, das der Brieftext enthält (beim Export geladen; ein Logo wird aus deinem Vault gelesen und nie geholt). Die Quelle ist TypeScript in `src/`, lesbar und prüfbar; `main.js` selbst ist Build-Output, keine committete Datei. Der einzige `btoa()`-Aufruf bettet dein konfiguriertes Logo als inline `data:`-URL ein. Über den Release-Workflow gebaute GitHub-Releases tragen eine Sigstore/SLSA-Build-Provenance-Attestation, die GitHub Actions frisch aus der getaggten Quelle erzeugt — prüfe mit `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`, dass das laufende `main.js` aus dieser Quelle stammt. 1.6.5 und 1.6.6 wurden nicht so gebaut und haben keine Attestation; sie liefern stattdessen `checksums.sha256`; [`SECURITY.de.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.de.md) erklärt, was welcher Weg belegt, wie du einen Build in der Zwischenzeit selbst prüfst und wie du Sicherheitslücken meldest.
 
 ## Lizenz
 

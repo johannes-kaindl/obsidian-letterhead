@@ -58,7 +58,7 @@ interface Shot {
 
 /** Demo-Absender und Briefsprache — generisch, englisch. */
 const EINSTELLUNGEN = {
-  theme: 'din5008',
+  layout: 'din5008',
   stil: 'sachlich',
   infozeile: 'vollstaendig',
   briefSprache: 'en',
@@ -67,7 +67,7 @@ const EINSTELLUNGEN = {
     name: 'Acme Consulting',
     zusatz: 'Business advisory',
     strasse: '1 Example Road',
-    plzOrt: 'EC1A 1AA London',
+    plzOrt: '00000 Sampletown',
     telefon: '+1 555 0100',
     email: 'hello@example.com',
     web: 'example.com',

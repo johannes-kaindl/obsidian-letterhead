@@ -37,7 +37,7 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 - **Paginated preview:** shows the final A4 sheets including page breaks.
 - **DIN extras:** fold marks (105/210 mm or 87/192 mm), hole mark (148.5 mm), print-offset fine-tuning for the envelope window.
 - **No CSS required** — style and info line are plain settings; for fine-tuning there are documented CSS design tokens + a one-click commented preset.
-- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: an `https` image that your letter's body itself contains is loaded when you export (on the desktop with a 15 second limit per image); a letter without web images makes no request.
+- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: an `http` or `https` image that your letter's body itself contains is loaded when you export (on the desktop with a 15 second limit per image); a letter without web images makes no request.
 - TypeScript, esbuild-bundled, no runtime dependencies, mobile-ready (`isDesktopOnly: false`), AGPL-3.0.
 
 ## Requirements
@@ -135,7 +135,7 @@ $ obsidian letterhead:export path=letters/First.md dry-run format=json
 {"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
 ```
 
-- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads `https` images the letter text contains. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
+- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads `http` and `https` images the letter text contains. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
 - **`insert-frontmatter` writes the whole frontmatter block anew** (that is Obsidian's own frontmatter writer): the values stay, a YAML comment in the block is lost. A block that is not valid YAML is refused and left as it is.
 - **Duration:** the sample letters, also one with a local image, took about a second. Long letters and letters with remote images have not been measured from the command line.
 
@@ -201,7 +201,7 @@ See [`docs/internal/architecture.md`](https://github.com/johannes-kaindl/obsidia
 
 ## Privacy & security
 
-Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for an `https` image that your letter's body contains (loaded at export; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. The only `btoa()` call embeds your configured logo as an inline `data:` URL. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
+Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for an `http` or `https` image that your letter's body contains (loaded at export; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. The only `btoa()` call embeds your configured logo as an inline `data:` URL. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
 
 ## License
 

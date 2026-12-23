@@ -3,7 +3,7 @@ recipient:
   - Jane Doe
   - Example Industries Ltd
   - 12 Sample Street
-  - SW1A 1AA London
+  - 00000 Sampletown
 subject: Quotation for the Q4 consulting package
 salutation: Dear Ms Doe,
 language: en

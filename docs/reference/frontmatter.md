@@ -78,7 +78,7 @@ sender:
   - Muster GmbH
   - Musterstraße 1
   - 12345 Musterstadt
-  - +49 30 1234567
+  - +49 30 23125 143
   - kontakt@example.com
 ```
 
