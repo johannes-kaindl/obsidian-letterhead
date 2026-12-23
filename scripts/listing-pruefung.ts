@@ -47,6 +47,49 @@ export function pdfBefunde(weg: Weg, stil: Stil, text: string, schriften: PdfSch
   return befunde;
 }
 
+/** Ein Stück der Textebene des PDF-Betrachters, in CSS-Pixeln des Fensters. */
+export interface Stueck { x: number; y: number; width: number; height: number; text: string }
+export interface Zeile { x: number; y: number; width: number; height: number; /** Höhe des Stücks, in dem der Anker beginnt: die Schrift auf dem Schirm. */ schrift: number }
+
+const ohneLeerraum = (t: string): string => t.replace(/\s+/g, '');
+
+/**
+ * Die oberste Zeile, in der `anker` steht und die ganz in `sicht` liegt. Der Betrachter zerlegt eine Zeile in mehrere Stücke, nicht zwingend in
+ * Leserichtung und nicht zwingend mit Leerzeichen; deshalb wird nach Lage sortiert und ohne Leerraum verglichen. Eine große waagrechte Lücke
+ * trennt zwei Zeilen auf gleicher Höhe (Anschrift links, Infoblock rechts).
+ */
+export function findeZeile(stuecke: readonly Stueck[], anker: string, sicht: { x: number; y: number; width: number; height: number }): Zeile | null {
+  const mitte = (s: Stueck): number => s.y + s.height / 2;
+  const reihen: Stueck[][] = [];
+  for (const s of stuecke.filter((t) => t.height > 1 && t.width > 0).sort((a, b) => mitte(a) - mitte(b))) {
+    const reihe = reihen.at(-1);
+    const erstes = reihe?.[0];
+    if (reihe && erstes && Math.abs(mitte(s) - mitte(erstes)) < Math.min(s.height, erstes.height) / 2) reihe.push(s);
+    else reihen.push([s]);
+  }
+  const zeilen: Stueck[][] = [];
+  for (const reihe of reihen) {
+    let rechts = -Infinity;
+    for (const s of reihe.sort((a, b) => a.x - b.x)) {
+      if (s.x - rechts > 3 * s.height) zeilen.push([]);
+      zeilen.at(-1)?.push(s);
+      rechts = s.x + s.width;
+    }
+  }
+  const gesucht = ohneLeerraum(anker);
+  for (const zeile of zeilen) {
+    const wo = ohneLeerraum(zeile.map((s) => s.text).join('')).indexOf(gesucht);
+    if (wo < 0) continue;
+    const x = Math.min(...zeile.map((s) => s.x)), y = Math.min(...zeile.map((s) => s.y));
+    const width = Math.max(...zeile.map((s) => s.x + s.width)) - x, height = Math.max(...zeile.map((s) => s.y + s.height)) - y;
+    if (x < sicht.x || y < sicht.y || x + width > sicht.x + sicht.width || y + height > sicht.y + sicht.height) continue;
+    let bis = 0;
+    const anfang = zeile.find((s) => (bis += ohneLeerraum(s.text).length) > wo);
+    return { x, y, width, height, schrift: anfang?.height ?? height };
+  }
+  return null;
+}
+
 /** Größtes Fenster des Clips auf der Leinwand und kleinste Schrift der Hauptstelle (clipwerk, `docs/reference/plugin-stuecke.md`). */
 export const CLIP_FENSTER = { breite: 1728, hoehe: 688 } as const;
 export const CLIP_MINDEST_PX = 26;

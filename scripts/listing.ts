@@ -20,12 +20,12 @@ import { argv, cwd, env, exit } from 'node:process';
 
 import { type Cdp, attachTo, bereiteInstanzVor, closeExtraLeaves, openExisting, pollUntil, requireVisible } from '../../../tools/obsidian-cdp/cdp.js';
 import { mobilAus, mobilEin } from '../../../tools/obsidian-cdp/chat-layout.js';
-import { bereichSetzen, dunkelBereit, herkunftAus, nimmMotiv, schriftAn, schriftImPdf, type Herkunft, type Motiv } from '../../../tools/obsidian-cdp/listing.js';
+import { bereichSetzen, dunkelBereit, herkunftAus, nimmMotiv, schriftAn, type Herkunft, type Motiv } from '../../../tools/obsidian-cdp/listing.js';
 import type { Schritt } from '../../../tools/obsidian-cdp/sequenz.js';
 import { aufnehmen, ergebnisSchreiben } from '../../../tools/obsidian-cdp/sequenz-aufnahme.js';
 import { capture, type Rect } from '../../../tools/obsidian-cdp/shot.js';
 import { requireEigenerBuild, stagingVaultDir } from '../../../tools/obsidian-cdp/vault.js';
-import { ABSENDER, absenderImPdf, CLIP_MINDEST_PX, clipPx, EMPFAENGER, leseSchriften, PDF, pdfBefunde, STUFEN, TITEL, type Stil, type Stufe, type Weg } from './listing-pruefung.js';
+import { ABSENDER, absenderImPdf, CLIP_MINDEST_PX, BETREFF, clipPx, EMPFAENGER, findeZeile, leseSchriften, PDF, pdfBefunde, STUFEN, TITEL, type Stil, type Stueck, type Stufe, type Weg, type Zeile } from './listing-pruefung.js';
 
 const PLUGIN_ID = 'letterhead';
 const REPO_NAME = 'obsidian-letterhead';
@@ -33,8 +33,10 @@ const OUT_DIR = 'out/listing';
 const DATEN = 'docs/images/fixture/listing';
 const NOTIZ = `${TITEL}.md`;
 const SEQUENZ = 'brief';
-/** Blatt bei 200 % für Notiz und PDF; den Ausschnitt wählt clipwerk. */
+/** Blatt bei 200 % für die Notiz; den Ausschnitt wählt clipwerk. */
 const BLATT = [420, 340] as const;
+/** Blatt bei 100 % für das PDF: hoch genug, dass Absender, Anschrift und Betreff zugleich zu sehen sind. */
+const BLATT_PDF = [600, 640] as const;
 /** Blatt bei 100 % für die Vorschau: so breit steht das Briefblatt unverkleinert im Fenster der Vorschau. */
 const BLATT_VORSCHAU = [900, 640] as const;
 /** iPhone Pro Max. */
@@ -248,29 +250,37 @@ async function pdfZeigen(cdp: Cdp, weg: Weg, stil: Stil = 'sachlich'): Promise<s
   return text;
 }
 
-/**
- * Rechteck der PDF-Zeile, in der `anker` steht. Der Viewer zerlegt die Textebene in Stücke; eine Zeile sind aufeinanderfolgende Stücke
- * mit gleicher Oberkante ohne große Lücke (rechts daneben steht der Infoblock).
- */
-async function pdfZeile(cdp: Cdp, anker: string): Promise<Rect> {
-  const r = await cdp.evaluate<Rect | null>(`
-    const view = app.workspace.getMostRecentLeaf(app.workspace.rootSplit).view;
-    const zeilen = [];
-    for (const s of view.containerEl.querySelectorAll(".textLayer .textLayerNode")) {
-      const r = s.getBoundingClientRect();
-      if (!(r.height > 1)) continue;
-      const z = zeilen.at(-1);
-      if (z && Math.abs(z.y - r.top) < r.height / 2 && r.left - z.rechts < 3 * r.height) { z.text += s.textContent; z.rechts = r.right; z.unten = Math.max(z.unten, r.bottom); }
-      else zeilen.push({ x: r.left, y: r.top, rechts: r.right, unten: r.bottom, text: s.textContent });
-    }
-    const z = zeilen.find((x) => x.text.includes(${JSON.stringify(anker)}));
-    if (!z) return null;
-    const v = view.contentEl.getBoundingClientRect();
-    if (z.y < v.top || z.unten > v.bottom) return null;
-    return { x: z.x, y: z.y, width: z.rechts - z.x, height: z.unten - z.y };
+/** Seitenseitig: die Stücke der Textebene und die sichtbare Fläche des Blatts. */
+const TEXTEBENE_JS = `
+  const view = app.workspace.getMostRecentLeaf(app.workspace.rootSplit).view;
+  const kasten = (r) => ({ x: r.left, y: r.top, width: r.width, height: r.height });
+  let knoten = [...view.containerEl.querySelectorAll(".textLayer .textLayerNode")];
+  if (knoten.length === 0) knoten = [...view.containerEl.querySelectorAll(".textLayer span")].filter((s) => !s.querySelector("span"));
+  const stuecke = knoten.map((s) => ({ ...kasten(s.getBoundingClientRect()), text: s.textContent }));
+  const sicht = kasten(view.contentEl.getBoundingClientRect());
+`;
+
+/** Die PDF-Zeile, in der `anker` steht; wirft, wenn sie nicht ganz zu sehen ist. */
+async function pdfZeile(cdp: Cdp, anker: string): Promise<Zeile> {
+  const { stuecke, sicht } = await cdp.evaluate<{ stuecke: Stueck[]; sicht: Rect }>(`${TEXTEBENE_JS} return { stuecke, sicht };`);
+  const zeile = findeZeile(stuecke, anker, sicht);
+  if (!zeile) throw new Error(`Zeile "${anker}" der PDF-Seite ist nicht sichtbar (${stuecke.length} Stücke in der Textebene)`);
+  return zeile;
+}
+
+/** Nur zur Fehlersuche: HTML der Textebene und die gemessenen Rechtecke neben das Diagnosebild legen. */
+async function textebeneAblegen(cdp: Cdp, ordner: string, name: string): Promise<void> {
+  const lage = await cdp.evaluate<{ html: string } | null>(`
+    ${TEXTEBENE_JS}
+    const ebenen = [...view.containerEl.querySelectorAll(".textLayer")];
+    if (ebenen.length === 0) return null;
+    const seiten = [...view.containerEl.querySelectorAll("canvas")].map((c) => kasten(c.getBoundingClientRect()));
+    return { html: ebenen.map((e) => e.outerHTML).join("\\n"), sicht, seiten, zoom: window.require("electron").webFrame.getZoomFactor(), stuecke };
   `);
-  if (!r) throw new Error(`Zeile "${anker}" der PDF-Seite ist nicht sichtbar`);
-  return r;
+  if (!lage) return;
+  const { html, ...masse } = lage;
+  writeFileSync(join(ordner, `${name}-textebene.html`), html);
+  writeFileSync(join(ordner, `${name}-rechtecke.json`), `${JSON.stringify(masse, null, 2)}\n`);
 }
 
 async function pdfStellen(cdp: Cdp, name: string, box: Rect, dichte: number, text: string): Promise<void> {
@@ -278,6 +288,7 @@ async function pdfStellen(cdp: Cdp, name: string, box: Rect, dichte: number, tex
     absender: await pdfZeile(cdp, absenderImPdf(text) ?? ABSENDER),
     empfaenger_oben: await pdfZeile(cdp, EMPFAENGER[0]),
     empfaenger_unten: await pdfZeile(cdp, EMPFAENGER[3]),
+    betreff: await pdfZeile(cdp, BETREFF),
   });
 }
 
@@ -295,7 +306,7 @@ interface Vorlage {
 }
 
 /** Schrift der PDF-Textebene an der Zeile `text`. */
-const imPdf = (text: string) => (cdp: Cdp): Promise<number> => schriftImPdf(cdp, text);
+const imPdf = (text: string) => async (cdp: Cdp): Promise<number> => (await pdfZeile(cdp, text)).schrift;
 /** Name im PDF, wie ihn der letzte geprüfte Export geschrieben hat. */
 let nameImPdf: string = ABSENDER;
 
@@ -347,7 +358,7 @@ const desktop = (name: string, rest: Omit<Vorlage, 'name' | 'mobil'>): Vorlage =
 const mobil = (name: string, rest: Omit<Vorlage, 'name' | 'mobil' | 'zoom' | 'blatt'>): Vorlage => ({ name, mobil: true, zoom: 1, blatt: BLATT, ...rest });
 
 const VORLAGEN: Vorlage[] = [
-  desktop('ergebnis', { zoom: 2, blatt: BLATT, hauptstelle: '.textLayer', schrift: imPdf(EMPFAENGER[0]), stelle: async (cdp, box, d) => { await ergebnis(cdp, 'ergebnis', 'browser', box, d); return 'blatt'; } }),
+  desktop('ergebnis', { zoom: 1, blatt: BLATT_PDF, hauptstelle: '.textLayer', schrift: imPdf(EMPFAENGER[0]), stelle: async (cdp, box, d) => { await ergebnis(cdp, 'ergebnis', 'browser', box, d); return 'blatt'; } }),
   desktop('vorher', { zoom: 2, blatt: BLATT, hauptstelle: '.cm-line', stelle: async (cdp, box, d) => { await quelltext(cdp, 'vorher', box, d); return 'blatt'; } }),
   desktop('vorschau', { zoom: 1, blatt: BLATT_VORSCHAU, hauptstelle: KNOPF, stelle: async (cdp, box, d) => { await vorschau(cdp, 'vorschau', 'sachlich', box, d); return 'fenster'; } }),
   ...STILE.map(([kurz, stil]) => desktop(`stil-${kurz}`, {
@@ -358,7 +369,7 @@ const VORLAGEN: Vorlage[] = [
   mobil('vorher-mobil', { hauptstelle: '.cm-line', stelle: async (cdp, box, d) => { await quelltext(cdp, 'vorher-mobil', box, d); return 'blatt'; } }),
   mobil('vorschau-mobil', { hauptstelle: KNOPF, stelle: async (cdp, box, d) => { await vorschau(cdp, 'vorschau-mobil', 'sachlich', box, d); return 'blatt'; } }),
   ...STILE.map(([kurz, stil]) => mobil(`stil-${kurz}-mobil`, {
-    hauptstelle: '.textLayer', schrift: (cdp) => schriftImPdf(cdp, nameImPdf),
+    hauptstelle: '.textLayer', schrift: (cdp) => imPdf(nameImPdf)(cdp),
     stelle: async (cdp, box, d) => { await stilPdf(cdp, `stil-${kurz}-mobil`, stil, box, d); return 'blatt'; },
   })),
 ];
@@ -574,6 +585,8 @@ async function main(): Promise<void> {
         console.log(`  ✗ ${name}: ${(e as Error).message}`);
         const ordner = env['LISTING_DIAGNOSE'];
         if (ordner) await capture(cdp).then((b) => writeFileSync(join(ordner, `${name}.png`), b)).catch(() => undefined);
+        mkdirSync(ordner ?? OUT_DIR, { recursive: true });
+        await textebeneAblegen(cdp, ordner ?? OUT_DIR, name).catch(() => undefined);
       }
     }
   } finally {

@@ -27,7 +27,7 @@ State: default theme in dark, no status bar and no ribbon. The letter is a white
 | Recording | Must show |
 |---|---|
 | `brief/` | Sequence: the note with its properties, the command palette (opened with Mod+P), the search for the preview command, the preview, the preview scrolled with the mouse wheel to the address field. |
-| `ergebnis` | The exported PDF in Obsidian's viewer: sender, address field, subject. |
+| `ergebnis` | The exported PDF in Obsidian's viewer at 100 %: sender, address field and subject, all visible at once. On failure the driver writes the text layer and the measured rectangles next to the diagnostic picture. |
 | `vorher` | The note in source mode: the `recipient` lines of the frontmatter. |
 | `vorschau` | The letter preview with the **Export PDF** button. |
 | `stil-a`, `stil-b`, `stil-c` | The preview in the styles neutral, classic and technical. The driver checks the font of the sender name. |

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { absenderImPdf, BETREFF, clipPx, EMPFAENGER, leseSchriften, PDF, pdfBefunde, STUFEN, TITEL } from './listing-pruefung';
+import { absenderImPdf, BETREFF, clipPx, EMPFAENGER, findeZeile, leseSchriften, PDF, pdfBefunde, STUFEN, TITEL } from './listing-pruefung';
 
 const KOPF = 'name type encoding emb sub uni object ID\n---- ---- -------- --- --- --- ---------\n';
 const DRUCK = `${KOPF}AAAAAA+Helvetica  CID TrueType  Identity-H  yes yes yes  7  0\n`;
@@ -39,6 +39,26 @@ describe('PDF-Prüfung der Store-Aufnahmen', () => {
     expect(PDF.startsWith(datum)).toBe(true);
     // Obsidian zeigt die Eigenschaft als Monat/Tag, der Brief druckt Tag/Monat: nur so steht im Clip beides gleich da.
     expect(tag).toBe(monat);
+  });
+});
+
+describe('Zeile in der Textebene des PDF-Betrachters', () => {
+  const sicht = { x: 0, y: 0, width: 600, height: 600 };
+  const s = (x: number, y: number, width: number, height: number, text: string) => ({ x, y, width, height, text });
+
+  it('setzt zerlegte Stücke ohne Leerzeichen und in falscher Reihenfolge zusammen', () => {
+    const stuecke = [s(130, 101, 20, 20, 'Co'), s(40, 100, 45, 20, 'Exam'), s(85, 100, 40, 20, 'ple')];
+    expect(findeZeile(stuecke, 'Example Co', sicht)).toEqual({ x: 40, y: 100, width: 110, height: 21, schrift: 20 });
+  });
+
+  it('trennt an der großen Lücke und nimmt die oberste sichtbare Zeile', () => {
+    const stuecke = [s(40, 800, 90, 13, 'Alex Sample'), s(40, 300, 90, 13, 'Alex Sample'), s(400, 300, 50, 13, 'Our ref.')];
+    expect(findeZeile(stuecke, 'Alex Sample', sicht)).toEqual({ x: 40, y: 300, width: 90, height: 13, schrift: 13 });
+  });
+
+  it('nimmt keine Zeile, die aus der Sicht ragt', () => {
+    expect(findeZeile([s(560, 10, 90, 13, 'Alex Sample')], 'Alex Sample', sicht)).toBeNull();
+    expect(findeZeile([s(40, 700, 90, 13, 'Alex Sample')], 'Alex Sample', sicht)).toBeNull();
   });
 });
 
