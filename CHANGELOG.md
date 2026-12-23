@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs: letter images are fetched over http as well as https, the security notes now list every place the plugin writes to, and examples use fictitious postcodes and phone numbers.
+
 ## [1.17.1] — 2026-12-22
 
 ### Changed
