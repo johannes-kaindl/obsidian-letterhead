@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs: web images also load on preview and print; minimum Obsidian 1.16.2.
+
 ## [1.17.2] — 2026-12-23
 
 ### Changed
