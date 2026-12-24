@@ -20,7 +20,7 @@ const model = {
   labels: { datum: 'Datum', steuernummer: 'Steuernummer', anlage: 'Anlage', anlagen: 'Anlagen', telPrefix: 'Tel. ' },
   infoExtra: [['Kundennr.', 'K-4711']], steuernummer: '12/345/67890',
   senderName: 'Erika Müller-Lüdenscheidt', senderStrasse: 'Beispielweg 2', senderPlzOrt: '54321 Beispielstadt',
-  senderTelefon: '030 1234567', senderEmail: 'info@example.com', senderWeb: 'www.example.com',
+  senderTelefon: '+49 30 23125 143', senderEmail: 'info@example.com', senderWeb: 'www.example.com',
   ruecksende: 'E. Müller-Lüdenscheidt · Beispielweg 2 · 54321 Beispielstadt', logo: '', stil: 'klassisch'
 };
 const settings = { dinForm: 'B', theme: 'din5008', showFoldMarks: true, showHoleMark: true, printOffsetTopMm: 0 };

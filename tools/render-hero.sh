@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 USE_WEASYPRINT=0
-if python3 -c "import weasyprint" 2>/dev/null; then
+if python3 -c "import weasyprint" >/dev/null 2>&1; then
   USE_WEASYPRINT=1
 else
   CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -29,9 +29,11 @@ render() {
   if [ "$USE_WEASYPRINT" -eq 1 ]; then
     python3 -c "from weasyprint import HTML; HTML('$html').write_pdf('$pdf')"
   else
+    # On a busy machine Chrome writes the PDF but takes too long to shut down and exits with 2: the file decides.
+    rm -f "$pdf"
     "$CHROME" --headless --disable-gpu --no-pdf-header-footer \
       --print-to-pdf="$pdf" \
-      "file://$PWD/$html" 2>/dev/null
+      "file://$PWD/$html" 2>/dev/null || [ -s "$pdf" ]
   fi
   pdftoppm -png -r 110 -singlefile "$pdf" "${png%.png}"
   rm -f "$pdf"
