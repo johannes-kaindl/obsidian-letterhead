@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.17.4] — 2026-12-24
+
 ### Fixed
 
 - The technical style keeps the letter text in Helvetica in the vector PDF (Courier only for accents), missing characters in subject, salutation and closing are reported, and diagram zoom buttons are no longer printed.
