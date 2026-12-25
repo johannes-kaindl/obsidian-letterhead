@@ -101,6 +101,14 @@ const SHOTS: Shot[] = [
       await new Promise((r) => setTimeout(r, 1500));
       const fenster = await attachTo('settings', port, REPO_NAME);
       if (!fenster) return null;
+      // Höher als ab Werk: seit 1.18.1 steht über den sieben Zeilen die Überschrift „Overview“, sonst fehlt „Advanced“ unten im Bild.
+      await fenster.evaluate(`
+        const win = window.require("electron").remote.getCurrentWindow();
+        const [b, h] = win.getSize();
+        win.setSize(b, h + 110);
+        await new Promise((r) => setTimeout(r, 700));
+        return true;
+      `);
       const da = await pollUntil<boolean>(fenster, `
         return document.querySelector('.vertical-tab-content .setting-item') ? true : null;
       `, 10_000, 300);
