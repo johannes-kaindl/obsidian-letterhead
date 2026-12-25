@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.18.0] — 2026-12-25
+
 ### Added
 
 - After **Export letter as PDF** on the desktop, a notice says how many images could not be loaded and show as broken images in the PDF.
