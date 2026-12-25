@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - If Obsidian saves an open note at the moment the plugin writes into it, for example because you switch to another note, the letter properties are no longer lost. Until now they could be missing from the note although they had been reported as done.
 - If the letter properties cannot be written, the message gives the reason.
+- PDF on iPhone and iPad, and the fallback on the desktop: a code block below a list item came out as a word like `LETTERHEADCODE0` instead of the code. It is now a code box of its own, and the text behind it comes below the box.
+- The same PDF no longer leaves out the text behind a code fence that stands inside a comment or a formula.
+- The same PDF no longer puts normal text into a code box when a fence has more than one word behind it, such as `js title="a"`, or is never closed in a list item.
 - A note that is not stored as UTF-8 text, for example in Latin-1, is no longer changed, and the message says why. Until now writing the letter properties replaced its umlauts and other special characters for good.
 - If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
 
