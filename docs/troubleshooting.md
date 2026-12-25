@@ -34,11 +34,13 @@ recipient:
 
 The command **Insert letter frontmatter into note** scaffolds the main fields. All fields: [frontmatter reference](reference/frontmatter.md).
 
-## The whole letter prints smaller than expected
+## Something in the letter is wider than the page
 
-**Cause:** an image in the letter body is wider than the page. The browser engine behind the desktop PDF and the print dialog then scales the whole page down to fit the widest element, so margins, frame and text all shrink together.
+> Letterhead: Something in the letter is wider than the page. The letter prints smaller, and text at the right edge may be missing. Split a wide table or leave out columns.
 
-**Fix:** either give the image a width in the note (`![[photo.png|400]]`), or cap all body images in **Custom CSS**: `.bk-body img { max-width: 100%; height: auto; }`.
+**Cause:** long lines of code and long web addresses wrap to the width of the text. In a table that runs off the page, only the cells that are too wide break inside words, and the table may reach into the right margin, up to 5 mm from the edge of the paper. A table with very many columns, about 25 or more, can still be too wide, and so can a page width you set yourself in **Custom CSS**. The browser engine behind the desktop PDF and the print dialog then scales the whole page down, to two thirds at most, so margins, fold marks and text all shrink together. What is still too wide after that is cut off at the edge.
+
+**Fix:** split the table or leave out columns, then export again. A table that only reaches into the page margin prints in full size and stays as it is. If you still use the older **Custom CSS** rule for `.bk-body img`, you can remove it: images are limited to the text width.
 
 ## Printing is not possible
 

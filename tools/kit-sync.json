@@ -125,6 +125,7 @@
         "folder-suggest",
         "plugin-api",
         "watch-folder",
+        "wide-tables",
         "filename-template-setting",
         "output-destination-setting",
         "setting-status",

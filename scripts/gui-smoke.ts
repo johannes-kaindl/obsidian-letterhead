@@ -123,6 +123,9 @@ const PUNKTE = [
   'L2 Browser-PDF: Mermaid gezeichnet (Knotenbeschriftung, kein Quelltext), Rahmentexte und das eingebettete PNG stehen im PDF',
   'M1 Callout-Icon ist Dekoration: genau drei vereinfachte Elemente (zwei Formeln, ein SVG), ein [Grafik]',
   'N1 Waisenschutz: Überschrift steht mit dem Bild auf einer Seite, nicht allein am Seitenende',
+  'O1 Rechnung mit sieben Spalten: Wörter, Datum und Preis bleiben ganz, die Tabelle steht vollständig und in voller Größe auf dem Blatt',
+  'O2 Tabelle breiter als das Blatt: kein Text fehlt, der Brief behält seine Größe',
+  'O3 Tabelle mit 40 Spalten: der Hinweis erscheint, bei O1 und O2 nicht',
   'Druckdialog (letterhead:print-letter)',
   'iOS-Share-Kaskade (navigator.canShare → share → openWithDefaultApp)',
   'SVG-Logo im Briefkopf',
@@ -1204,6 +1207,46 @@ async function pruefeWaisenschutz(cdp: Cdp, vaultDir: string): Promise<void> {
   raeumePdfs(vaultDir);
 }
 
+/** O — Inhalt, der breiter ist als der Satzspiegel, im Browser-PDF: Chromium verkleinert die ganze Seite, sobald etwas über das Blatt hinausragt, und schneidet den Rest ab.
+ *  Schriftgröße ist die Höhe des Markers gegen den gewöhnlichen Brief (`Smoke.md`), Vollständigkeit der Text ohne Leerraum: ein Umbruch im Wort trennt ihn, verliert ihn aber nicht. */
+async function pruefeBreites(cdp: Cdp, vaultDir: string, behalten: boolean): Promise<void> {
+  console.log('\nO · Breite Inhalte (Browser-PDF)');
+  const RECHNUNG = 'O1 Rechnung mit sieben Spalten: Wörter, Datum und Preis bleiben ganz, die Tabelle steht vollständig und in voller Größe auf dem Blatt';
+  const BREIT = 'O2 Tabelle breiter als das Blatt: kein Text fehlt, der Brief behält seine Größe';
+  const HINWEIS = 'O3 Tabelle mit 40 Spalten: der Hinweis erscheint, bei O1 und O2 nicht';
+  raeumePdfs(vaultDir);
+  await setSettings(cdp, { outputMode: 'nextToNote', outputFolder: '', filenameTemplate: '{notiz}' });
+  interface Wort { t: string; x0: number; x1: number; hoehe: number }
+  const druck = async (notiz: string): Promise<{ worte: Wort[]; blatt: number; warnt: boolean } | null> => {
+    const ziel = join(vaultDir, `${notiz}.pdf`);
+    const notice = await exportPdf(cdp, `${notiz}.md`, 'export-letter');
+    if (!(await warteAufDatei(ziel, 30_000))) return null;
+    const r = spawnSync('pdftotext', ['-bbox', ziel, '-'], { encoding: 'utf8' });
+    if (r.status !== 0 || !readFileSync(ziel).toString('latin1').includes('Skia/PDF')) return null;
+    const worte = [...r.stdout.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)</g)].map((m) => ({ t: m[5] ?? '', x0: Number(m[1]), x1: Number(m[3]), hoehe: Number(m[4]) - Number(m[2]) }));
+    return { worte, blatt: Number(/<page width="([\d.]+)"/.exec(r.stdout)?.[1] ?? 0), warnt: /wider than the page|breiter als die Seite/.test(notice) };
+  };
+  const normal = (await druck('Smoke'))?.worte.find((w) => w.t.startsWith('MARKBODY'))?.hoehe ?? 0;
+  const rechnung = await druck('Smoke-Rechnung'), breit = await druck('Smoke-Breit'), vierzig = await druck('Smoke-Breit-40');
+  if (normal === 0 || rechnung === null || breit === null || vierzig === null) {
+    for (const name of [RECHNUNG, BREIT, HINWEIS]) unmeasured(name, 'Gegenstand nicht erreicht: ein Browser-PDF fehlt oder pdftotext (Poppler) ist nicht verfügbar');
+    raeumePdfs(vaultDir);
+    return;
+  }
+  const groesse = (d: { worte: Wort[] }): number => Math.round((1000 * (d.worte.find((w) => w.t === 'MARKBREIT')?.hoehe ?? 0)) / normal) / 10;
+  const amBlatt = (d: { worte: Wort[]; blatt: number }): boolean => d.worte.every((w) => w.x0 >= 0 && w.x1 <= d.blatt);
+  const ganz = ['Artikelnummer', 'Bezeichnung', 'Liefertermin', 'Einzelpreis', 'Rabattsatz', 'Steuersatz', 'Gesamtpreis', 'A-1001', 'A-1002', '14.01.2027', '15.01.2027', '489,00', '464,55', 'Bürostuhl'];
+  const zerlegt = ganz.filter((g) => !rechnung.worte.some((w) => w.t === g));
+  record(RECHNUNG, zerlegt.length === 0 && groesse(rechnung) > 99 && amBlatt(rechnung), `${zerlegt.length === 0 ? `${ganz.length} von ${ganz.length} Wörtern am Stück` : `nicht am Stück: ${zerlegt.join(', ')}`} · Schrift ${groesse(rechnung)} % · Text bis ${Math.max(...rechnung.worte.map((w) => w.x1)).toFixed(0)} von ${rechnung.blatt.toFixed(0)} pt`);
+  // Zerlegte Wörter stehen je Zelle untereinander; gelesen wird je Spalte von oben nach unten (`-raw` folgt der Zeichenreihenfolge).
+  const roh = (spawnSync('pdftotext', ['-raw', join(vaultDir, 'Smoke-Breit.pdf'), '-'], { encoding: 'utf8' }).stdout ?? '').replace(/\s+/g, '');
+  const soll = Array.from({ length: 8 }, (_, i) => [`Spalte_${i + 1}_unteilbar`, `Wert_${i + 1}_ohne_Leerzeichen`]).flat();
+  const fehlt = soll.filter((x) => !roh.includes(x));
+  record(BREIT, fehlt.length === 0 && groesse(breit) > 99 && amBlatt(breit), `${fehlt.length === 0 ? `${soll.length} von ${soll.length} Zellen vollständig` : `fehlt: ${fehlt.join(', ')}`} · Schrift ${groesse(breit)} %`);
+  record(HINWEIS, vierzig.warnt && !rechnung.warnt && !breit.warnt, `40 Spalten: ${vierzig.warnt ? 'Hinweis' : 'KEIN Hinweis'} bei ${groesse(vierzig)} % Schrift · Rechnung: ${rechnung.warnt ? 'HINWEIS' : 'keiner'} · breite Tabelle: ${breit.warnt ? 'HINWEIS' : 'keiner'}`);
+  if (!behalten) raeumePdfs(vaultDir);
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.has('setup')) {
@@ -1292,6 +1335,7 @@ async function main(): Promise<void> {
     await pruefeMermaid(cdp, vaultDir, behalten);
     await pruefeDekoration(cdp, vaultDir);
     await pruefeWaisenschutz(cdp, vaultDir);
+    await pruefeBreites(cdp, vaultDir, behalten);
     await pruefeTeilen(cdp, vaultDir);
 
     skipped(
