@@ -1229,7 +1229,7 @@ async function pruefeBreites(cdp: Cdp, vaultDir: string, behalten: boolean): Pro
   const normal = (await druck('Smoke'))?.worte.find((w) => w.t.startsWith('MARKBODY'))?.hoehe ?? 0;
   const rechnung = await druck('Smoke-Rechnung'), breit = await druck('Smoke-Breit'), vierzig = await druck('Smoke-Breit-40');
   if (normal === 0 || rechnung === null || breit === null || vierzig === null) {
-    for (const name of [RECHNUNG, BREIT, HINWEIS]) unmeasured(name, 'Gegenstand nicht erreicht: ein Browser-PDF fehlt oder pdftotext (Poppler) ist nicht verfügbar');
+    for (const name of [RECHNUNG, BREIT, HINWEIS] as const) unmeasured(name, 'Gegenstand nicht erreicht: ein Browser-PDF fehlt oder pdftotext (Poppler) ist nicht verfügbar');
     raeumePdfs(vaultDir);
     return;
   }
