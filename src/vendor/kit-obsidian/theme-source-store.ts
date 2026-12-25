@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/theme-source-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/theme-source-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App, Component } from "obsidian";
 import { debounced } from "../kit/debounce";
 import { errorMessage } from "../kit/error-message";
@@ -15,7 +15,8 @@ import { watchFolder } from "./watch-folder";
  *
  *  **Was zur Wahl steht** (Reihenfolge von {@link ThemeSourceStore.list}): die eingebauten Themes des Plugins (in seiner Reihenfolge), die `.css`-Dateien des Themen-Ordners
  *  (Schlüssel = Dateiname ohne `.css`; eine Datei mit dem Schlüssel eines eingebauten ersetzt es), `obsidian` (das aktive Obsidian-Theme) und je installiertem Theme
- *  `obsidian:<Name>`. Die Schlüssel `obsidian` und `obsidian:…` sind reserviert, eine Ordner-Datei so zu nennen wird gemeldet und ausgelassen.
+ *  `obsidian:<Name>`. Die Schlüssel `obsidian` und `obsidian:…` sind reserviert, eine Ordner-Datei so zu nennen wird gemeldet und ausgelassen
+ *  (Ausnahme {@link ThemeSourceStoreOptions.folderMayShadowActive}).
  *
  *  **Ordner:** der gemeinsame Wert `themesFolder` des Settings Assistant geht vor, sonst die eigene Einstellung (`shared-settings`).
  *
@@ -32,7 +33,7 @@ import { watchFolder } from "./watch-folder";
  *
  *  **Nachlauf:** {@link ThemeSourceStore.watch} liest neu bei Änderungen im Themen-Ordner, am gemeinsamen Wert und nach `css-change`, dort erst nach
  *  {@link APPEARANCE_SETTLE_MS} (`appearance.json` hinkt gemessen bis rund 1,1 s nach). Eine eigene Ordner-Einstellung meldet das Plugin selbst mit `refresh()`.
- *  Zwei überlappende Läufe: es gilt der zuletzt begonnene. */
+ *  Zwei überlappende Läufe: es gilt der zuletzt begonnene; ein überholter ist erst fertig, wenn dieser veröffentlicht hat. */
 
 export const ACTIVE_THEME_KEY = "obsidian";
 export const INSTALLED_THEME_PREFIX = "obsidian:";
@@ -90,6 +91,8 @@ export interface ThemeSourceStoreOptions {
   customCss?: () => string;
   /** Präfix der Kopf-Direktive, die einer Ordner-Datei einen Anzeigenamen gibt (`sd` liest `/* sd-label: … *\/`). */
   labelPrefix?: string;
+  /** Eine Ordner-Datei `obsidian.css` ersetzt das aktive Obsidian-Theme, statt ausgelassen zu werden (für Plugins, bei denen der Schlüssel schon vor der Reservierung ein eigenes Theme sein konnte). */
+  folderMayShadowActive?: boolean;
   /** Nur für Tests: die Probe. */
   probe?: ThemeProber;
 }
@@ -109,6 +112,7 @@ export class ThemeSourceStore {
   private installed: InstalledTheme[] = [];
   private notes: ThemeStoreWarning[] = [];
   private generation = 0;
+  private latest: Promise<void> = Promise.resolve();
   private readonly probe: ThemeProber;
 
   constructor(private readonly options: ThemeSourceStoreOptions) {
@@ -134,8 +138,11 @@ export class ThemeSourceStore {
     return theme === null ? undefined : this.registry.get(`${INSTALLED_THEME_PREFIX}${theme.name}`);
   }
 
-  async refresh(): Promise<void> {
-    const generation = ++this.generation;
+  refresh(): Promise<void> {
+    return (this.latest = this.scan(++this.generation));
+  }
+
+  private async scan(generation: number): Promise<void> {
     const { app } = this.options;
     const warnings: ThemeStoreWarning[] = [];
     let files: { key: string; css: string }[] = [];
@@ -154,7 +161,7 @@ export class ThemeSourceStore {
     } catch (e) {
       warnings.push({ kind: "scan-failed", reason: errorMessage(e) });
     }
-    if (generation !== this.generation) return; // ein späterer Lauf gilt
+    if (generation !== this.generation) return this.latest; // ein späterer Lauf gilt
     this.installed = installed;
     this.publish(files, warnings);
   }
@@ -163,16 +170,17 @@ export class ThemeSourceStore {
     const builtins = this.options.builtins.map((b): ThemeChoice => ({ key: b.key, label: b.label, source: "builtin", kind: "builtin" }));
     const users: ThemeChoice[] = [];
     for (const f of files) {
-      if (isReserved(f.key)) { warnings.push({ kind: "reserved", key: f.key }); continue; }
+      if (isReserved(f.key) && !(f.key === ACTIVE_THEME_KEY && this.options.folderMayShadowActive === true)) { warnings.push({ kind: "reserved", key: f.key }); continue; }
       const labeled = this.options.labelPrefix === undefined ? undefined : readThemeDirectives(f.css, this.options.labelPrefix).find((d) => d.name === "label")?.value;
       users.push({ key: f.key, label: labeled ?? f.key, source: "user", kind: "folder", css: f.css });
     }
     const merged = mergeThemes<ThemeChoice>(builtins, users);
     warnings.push(...merged.warnings.map((message) => ({ kind: "duplicate" as const, message })));
-    const obsidian: ThemeChoice[] = [
+    const reservedChoices: ThemeChoice[] = [
       { key: ACTIVE_THEME_KEY, label: "Obsidian", source: "builtin", kind: "active" },
       ...this.installed.map((t): ThemeChoice => ({ key: `${INSTALLED_THEME_PREFIX}${t.name}`, label: t.name, source: "builtin", kind: "installed", name: t.name })),
     ];
+    const obsidian = reservedChoices.filter((c) => !merged.map.has(c.key));
     const listed = [...listThemes(merged.map, this.options.builtins.map((b) => b.key)), ...obsidian];
     this.registry = new Map([...merged.map, ...obsidian.map((c) => [c.key, c] as const)]);
     this.ordered = listed;

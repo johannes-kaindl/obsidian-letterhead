@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { DataAdapter } from "obsidian";
 import { normalizeVaultDir } from "../kit/vault-path";
 import { errorMessage } from "../kit/error-message";
+import { nonEmptyUntrimmed } from "../kit/read-value";
 import { isPlainObject } from "../kit/settings_schema";
 
 /** Die in Obsidian installierten Themes und das aktive, gelesen **nur über den Adapter** (`exists`, `list`, `read`): `<configDir>/themes/<Ordner>/manifest.json` und `theme.css`,
@@ -88,8 +89,6 @@ export function themesDir(configDir: string): string {
   return `${normalizeVaultDir(configDir)}/themes`;
 }
 
-const text = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
-
 export async function listInstalledThemes(adapter: ReadAdapter, configDir: string): Promise<ThemeListing> {
   const dir = themesDir(configDir);
   const out: ThemeListing = { themes: [], unreadable: [] };
@@ -111,8 +110,8 @@ export async function listInstalledThemes(adapter: ReadAdapter, configDir: strin
       const name = isThemeName(named) ? named : folder;
       if (seen.has(name)) throw new Error(`a theme named "${name}" is already listed`);
       seen.add(name);
-      const version = text(manifest.version);
-      const author = text(manifest.author);
+      const version = nonEmptyUntrimmed(manifest.version);
+      const author = nonEmptyUntrimmed(manifest.author);
       out.themes.push({ name, folder, cssPath, ...(version !== undefined ? { version } : {}), ...(author !== undefined ? { author } : {}) });
     } catch (e) {
       out.unreadable.push({ path, reason: errorMessage(e) });

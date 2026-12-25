@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { errorMessage } from "../kit/error-message";
 import type { ThemeCssFinding } from "../kit/theme-css-check";
 import { mapThemeValues, resolveThemeVar, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";
@@ -36,7 +36,10 @@ export type ExportThemeProblem =
   /** Das Theme ließ sich nicht lesen; es gilt das Aussehen des Plugins. */
   | { kind: "failed"; label: string; reason: string }
   /** Das eigene CSS der Einstellung würde etwas laden oder ließ sich nicht prüfen; es fehlt im Export. */
-  | { kind: "custom-css"; findings: ThemeCssFinding[] };
+  | { kind: "custom-css"; findings: ThemeCssFinding[] }
+  /** Eine Theme-DATEI des Nutzers verweist nach außen (`@import`, fremdes `url(`) oder ließ sich dort nicht prüfen; im Export fehlt das. Nur für Dateien aus dem Themen-Ordner: den Text
+   *  eines installierten Themes schreibt der Nutzer nicht, und fast jedes lädt eine Schrift. */
+  | { kind: "theme-file"; label: string; findings: ThemeCssFinding[] };
 
 export interface ExportTheme {
   /** Anzeigename des geltenden Themes. */
@@ -130,6 +133,7 @@ export async function readExportTheme(store: ThemeSourceStore, input: ThemePickI
   const { hasColors } = options;
   const missing = hasColors === undefined ? colorless : colorless.filter((variant) => !hasColors(values, variant));
   if (missing.length > 0) problems.push({ kind: "no-colors", label: choice.label, variants: missing });
+  if (choice.kind === "folder" && read.findings.length > 0) problems.push({ kind: "theme-file", label: choice.label, findings: [...read.findings] });
   out.values = values;
   return out;
 }
@@ -145,6 +149,8 @@ export interface ExportThemeStrings {
   failedReason: string;
   /** `{details}`: bis zu drei Befunde in den Worten der Einstellungszeile. */
   customCss: string;
+  /** `{label}`, `{details}` wie bei `customCss`. */
+  themeFile: string;
   /** `{n}`: weitere Befunde. */
   customCssMore: string;
   /** Die Texte der Befunde. */
@@ -162,6 +168,7 @@ export const EXPORT_THEME_STRINGS_EN: ExportThemeStrings = {
   failed: "Theme “{label}” could not be read, so the built-in look was used.",
   failedReason: "Theme “{label}” could not be read ({reason}), so the built-in look was used.",
   customCss: "Your custom CSS was left out of this export. {details}",
+  themeFile: "Theme “{label}” refers to something outside its own file, which is missing from this export. {details}",
   customCssMore: "and {n} more",
   finding: THEME_SETTING_STRINGS_EN,
   customCssNote: "If it would load anything from outside, exports leave it out.",
@@ -176,6 +183,7 @@ export const EXPORT_THEME_STRINGS_DE: ExportThemeStrings = {
   failed: "Theme „{label}“ ließ sich nicht lesen, es galt das eingebaute Aussehen.",
   failedReason: "Theme „{label}“ ließ sich nicht lesen ({reason}), es galt das eingebaute Aussehen.",
   customCss: "Das eigene CSS fehlt in diesem Export. {details}",
+  themeFile: "Theme „{label}“ verweist auf etwas außerhalb seiner Datei, das fehlt in diesem Export. {details}",
   customCssMore: "und {n} weitere",
   finding: THEME_SETTING_STRINGS_DE,
   customCssNote: "Würde es etwas von außen laden, lassen Exporte es weg.",
@@ -187,15 +195,16 @@ export const EXPORT_THEME_STRINGS_DE: ExportThemeStrings = {
 const fill = (text: string, values: Record<string, string>): string =>
   text.replace(/\{(\w+)\}/g, (all, name: string) => (Object.prototype.hasOwnProperty.call(values, name) ? values[name] ?? "" : all));
 
-/** So viele Befunde zum eigenen CSS stehen in einer Meldung. */
+/** So viele Befunde zum CSS stehen in einer Meldung. */
 const MAX_FINDINGS = 3;
 
 export function exportThemeProblemText(s: ExportThemeStrings, p: ExportThemeProblem): string {
   if (p.kind === "unknown") return fill(s.unknown, { value: p.value, fallback: p.fallback });
-  if (p.kind === "custom-css") {
+  if (p.kind === "custom-css" || p.kind === "theme-file") {
     const shown = p.findings.slice(0, MAX_FINDINGS).map((f) => themeCssFindingText(s.finding, f));
     if (p.findings.length > MAX_FINDINGS) shown.push(fill(s.customCssMore, { n: String(p.findings.length - MAX_FINDINGS) }));
-    return fill(s.customCss, { details: shown.join("; ") });
+    const details = shown.join("; ");
+    return p.kind === "custom-css" ? fill(s.customCss, { details }) : fill(s.themeFile, { label: p.label, details });
   }
   if (p.kind === "no-colors") return fill(s.noColors, { label: p.label, variants: p.variants.map((v) => s[v]).join(` ${s.and} `) });
   return p.reason === "" ? fill(s.failed, { label: p.label }) : fill(s.failedReason, { label: p.label, reason: p.reason });

@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App } from "obsidian";
 import { confirmAction } from "./confirm";
+import { assertWritableName } from "../kit/vault-path";
 import { baseName, isPathSegment } from "../kit/rel-path";
 import { runExclusive } from "../kit/run-exclusive";
 
@@ -207,6 +208,8 @@ export async function shareExport(app: App, bytes: Uint8Array, opts: ShareExport
 
 async function exportLocked(app: App, adapter: ExportAdapter, bytes: Uint8Array, opts: ShareExportOptions, strings: ShareExportStrings, path: string): Promise<ShareExportResult> {
   try {
+    // Kein Programmierfehler wie die Wächter oben, sondern eine Grenze des Systems: Meldung statt Wurf, und bevor der Ordner geleert wird.
+    assertWritableName(opts.fileName, Platform.isWin);
     await clearExportDir(app, adapter, opts.dir, extOf(opts.fileName), strings);
     const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
     await adapter.writeBinary(path, (whole ? bytes.buffer : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) as ArrayBuffer);

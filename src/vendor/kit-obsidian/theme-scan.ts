@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/theme-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/theme-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App, DataAdapter } from "obsidian";
 import { normalizeFolder } from "../kit/folder-hide";
 import { ensureDir } from "../kit/ensure-dir";
@@ -49,9 +49,10 @@ export async function scanThemeFiles(adapter: Pick<DataAdapter, "exists" | "list
 }
 
 /** Der Schreibteil zum Scan: legt `header + css` als `<key>.css` in den Themen-Ordner und überschreibt nichts (bei belegtem Namen `<key>-copy.css`, `<key>-copy2.css`, …).
- *  Jeder Kandidat wird vor der Prüfung reserviert (`path-reservation`), weil zwei gleichzeitige Aufrufe (Doppelklick) sonst denselben Namen schreiben: der Adapter
+ *  Ein `key` mit `/`, `\` oder `..` wird abgelehnt (er führte aus dem Ordner). Jeder Kandidat wird vor der Prüfung reserviert (`path-reservation`), weil zwei gleichzeitige Aufrufe (Doppelklick) sonst denselben Namen schreiben: der Adapter
  *  überschreibt still. Der Ordner entsteht bei Bedarf; `header` ist der Kopfkommentar des Aufrufers. Liefert den geschriebenen Pfad. */
 export async function writeThemeFile(app: App, folder: string, key: string, css: string, header = ""): Promise<string> {
+  if (/[\\/]|\.\./.test(key)) throw new Error(`theme key is not a file name: ${key}`);
   const adapter = app.vault.adapter;
   const dir = normalizeFolder(folder);
   if (dir) await ensureDir(adapter, dir);

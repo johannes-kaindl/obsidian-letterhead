@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -47,7 +47,7 @@ import { PdfWriter, type PdfPage } from '../../../kit/pdf/writer';
 import { mmToPt, yTopMmToPt, pageSizePt } from '../../../kit/pdf/geometry';
 import type { Block, DrawOp } from '../../../kit/pdf';
 
-import { buildLetterHtml, buildCss, buildChromiumDoc, doPrint, LetterheadPreviewModal, PRESET_STYLESHEET } from './html-engine';
+import { buildLetterHtml, buildCss, buildChromiumDoc, buildStandaloneDoc, doPrint, fitLetter, LetterheadPreviewModal, PRESET_STYLESHEET } from './html-engine';
 import { readLetterTheme } from './theme';
 import { letterThemeTokens, type LetterThemeTokens } from '../core/letter-theme';
 import { normalizePrintProfile } from '../../../kit-obsidian/theme-settings';
@@ -160,6 +160,9 @@ export class LetterheadApp {
   settingTab: PluginSettingTab | null = null;
   /** The Kit print module; replaceable so a test or the smoke driver can stand in for the <webview>. */
   desktopPrint: typeof printHtmlToPdf = printHtmlToPdf;
+  fitLetter: typeof fitLetter = fitLetter;
+  /** Zählt die Aufrufe des Druckdialogs: misst ein Brief noch, während der nächste schon druckt, darf er dessen Druck nicht wegräumen. */
+  private printRun = 0;
   /** What the registration at the Obsidian CLI came to (`mountLetterhead`). */
   declare cli: CliRegistration;
 
@@ -292,15 +295,18 @@ export class LetterheadApp {
   /** The note body as the browser letter draws it: Obsidian's renderer in a host in the document (kit `withRenderedNote`:
    *  Mermaid, embeds and plugin blocks are waited for). With `inline` the images travel inside the HTML, because the Kit
    *  print module draws the letter in a hidden <webview> without an app:// origin (https ones too, loaded in the main
-   *  process; a failure leaves the image as it was: a broken image in the PDF, not a failed export). A hidden window cannot
+   *  process; a failure leaves the image as it was: a broken image in the PDF, not a failed export; `onMissingImages` gets their number). A hidden window cannot
    *  draw; the browser PDF then throws, so the caller falls back to the vector PDF. */
-  async renderMarkdownToHtml(markdown: string, sourcePath: string, inline = false): Promise<string> {
+  async renderMarkdownToHtml(markdown: string, sourcePath: string, inline = false, onMissingImages?: (count: number) => void): Promise<string> {
     return withRenderedNote(
       { app: this.app, markdown, sourcePath, widthPx: BODY_WIDTH_PX, drawWhenHidden: !inline },
       async ({ root, findings }) => {
         if (findings.some((f) => f.kind === 'window-hidden')) throw new Error('Obsidian window is hidden; the note cannot be drawn');
         warnFindings(findings);
-        if (inline) await inlineImages(root, { onFail: (src, e) => console.warn('Letterhead: image not inlined', src, e) });
+        if (inline) {
+          const images = await inlineImages(root, { onFail: (src, e) => console.warn('Letterhead: image not inlined', src, e) });
+          if (images.failed.length > 0) onMissingImages?.(images.failed.length);
+        }
         return root.innerHTML;
       },
     );
@@ -665,8 +671,12 @@ export class LetterheadApp {
     const vector = (): Promise<Uint8Array> => this.buildPdfBytes(m, report);
     const chromium = async (): Promise<Uint8Array> => {
       try {
-        const bytes = await this.buildChromiumPdfBytes(m);
+        let missingImages = 0;
+        let tooWide = false;
+        const bytes = await this.buildChromiumPdfBytes(m, (count) => { missingImages = count; }, () => { tooWide = true; });
         engine = 'browser';
+        if (tooWide) new Notice(t('notice_too_wide'));
+        if (missingImages > 0) new Notice(t('notice_missing_images', { n: missingImages }));
         return bytes;
       } catch (e) {
         browserFailure = errorMessage(e);
@@ -687,11 +697,13 @@ export class LetterheadApp {
   }
 
   /** The letter as the print dialog would draw it, printed to PDF by the Kit print module (desktop only). */
-  async buildChromiumPdfBytes(model: LetterModelResolved): Promise<Uint8Array> {
-    const bodyHtml = await this.renderMarkdownToHtml(model.bodyMarkdown, model.sourcePath, true);
+  async buildChromiumPdfBytes(model: LetterModelResolved, onMissingImages?: (count: number) => void, onTooWide?: () => void): Promise<Uint8Array> {
+    const bodyHtml = await this.renderMarkdownToHtml(model.bodyMarkdown, model.sourcePath, true, onMissingImages);
     const settings = this.settingsFor(model);
-    const html = buildChromiumDoc(buildLetterHtml(model, settings, bodyHtml), buildCss(settings, model.stil, model.themeTokens));
-    return this.desktopPrint(activeDocument, html, { pageSize: 'A4', printBackground: true });
+    const css = buildCss(settings, model.stil, model.themeTokens);
+    const letter = await this.fitLetter(buildLetterHtml(model, settings, bodyHtml), css, buildChromiumDoc);
+    if (letter.tooWide) onTooWide?.();
+    return this.desktopPrint(activeDocument, buildChromiumDoc(letter.html, css), { pageSize: 'A4', printBackground: true });
   }
 
   /* ---- export commands ---- */
@@ -715,14 +727,18 @@ export class LetterheadApp {
     if (!Platform.isDesktopApp) return;
     const m = await this.resolveLetter();
     if (!m) return;
+    const run = ++this.printRun;
     /* The third argument is the filename the OS print dialog proposes: it
        takes the TOP-LEVEL window title, not the printed document's <title>
        (verified on macOS 26.5 / Electron with 1.4.1, which offered
        "<note> - <vault> - Obsidian <version>.pdf"). doPrint swaps it in and
        restores it on cleanup. */
     const settings = this.settingsFor(m);
-    doPrint(buildLetterHtml(m, settings, m.bodyHtml), buildCss(settings, m.stil, m.themeTokens),
-      this.letterFilename(m));
+    const css = buildCss(settings, m.stil, m.themeTokens);
+    const letter = await this.fitLetter(buildLetterHtml(m, settings, m.bodyHtml), css, buildStandaloneDoc);
+    if (run !== this.printRun) return;
+    if (letter.tooWide) new Notice(t('notice_too_wide'));
+    doPrint(letter.html, css, this.letterFilename(m));
   }
 
   /* ---- on-screen preview ---- */
@@ -731,8 +747,9 @@ export class LetterheadApp {
     const m = await this.resolveLetter();
     if (!m) return;
     const settings = this.settingsFor(m);
-    const html = buildLetterHtml(m, settings, m.bodyHtml);
     const css = buildCss(settings, m.stil, m.themeTokens);
-    new LetterheadPreviewModal(this.app, this, html, css).open();
+    const letter = await this.fitLetter(buildLetterHtml(m, settings, m.bodyHtml), css, buildStandaloneDoc);
+    if (letter.tooWide) new Notice(t('notice_too_wide'));
+    new LetterheadPreviewModal(this.app, this, letter.html, css).open();
   }
 }

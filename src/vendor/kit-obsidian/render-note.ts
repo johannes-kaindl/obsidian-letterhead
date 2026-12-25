@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-note.ts — eine Notiz mit Obsidians Renderer in einen DOM-Baum holen, der VOLLSTÄNDIG gezeichnet ist: Host am Dokument, Frist, Mermaid-Wartezeit, Ruhe-Regel mit fester Obergrenze, Befunde statt Würfe.
 //
 // Warum es das gibt (Welle 36, Bestellung hypertext-exporter 1): drei Exporter rendern dieselbe Sache dreimal verschieden. epub-exporter (`deps.ts`) rendert in einen LOSEN Host ohne Frist, Letterhead im Vektor-Weg ebenso;
@@ -31,6 +31,7 @@ import { withTimeout } from "../kit/timeout";
 import { errorMessage } from "../kit/error-message";
 import { countFences } from "../kit/fences";
 import { waitForMermaid, MERMAID_WAIT_TIMEOUT_MS } from "../kit/mermaid-wait";
+import { disarmCreationLoads, watchRemote } from "./render-remote-block";
 
 export const RENDER_NOTE_TIMEOUT_MS = 10_000;
 export const RENDER_NOTE_SETTLE_QUIET_MS = 250;
@@ -81,6 +82,8 @@ export interface RenderedNote {
   /** Der Host: hängt am Dokument, im Sichtbereich und unsichtbar, nur bis der Rückruf endet. */
   root: HTMLElement;
   findings: RenderNoteFinding[];
+  /** Nur mit `remote: "block"`: die weggenommenen Adressen (ohne die geparkten der Medien, siehe `takeParkedAddress`), und ob die Formeln als Quelltext dastehen, weil eine davon laden könnte. */
+  remote?: { blocked: string[]; mathAsSource: boolean };
 }
 
 export interface RenderNotePorts {
@@ -118,6 +121,9 @@ export interface RenderNoteOptions {
   cacheTimeoutMs?: number;
   /** Weitere Regeln für „noch nicht fertig“ (z. B. Platzhalter eines anderen Plugins); zusätzlich zu `RENDER_NOTE_PLACEHOLDERS`. */
   placeholderSelectors?: RenderNotePlaceholder[];
+  /** `"block"`: beim Zeichnen wird keine Netz-Adresse abgerufen (`render-remote-block`, dort auch die Grenze bei Einbettungen). Ohne Angabe lädt der Browser alles, was die Notiz nennt, wie in der Leseansicht:
+   *  richtig für ein PDF, das die Bilder zeigen soll, falsch für ein Ziel, das Netzbilder ohnehin nicht trägt (HTML-Datei, EPUB). */
+  remote?: "block";
   /** Auch in einem versteckten Fenster zeichnen (Vorgabe `false`: Befund `window-hidden`, kein Zeichnen). */
   drawWhenHidden?: boolean;
   ports?: Partial<RenderNotePorts>;
@@ -216,17 +222,30 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
   host.setCssProps({ "--okit-render-width": `${positive(opts.widthPx, RENDER_NOTE_WIDTH_PX)}px` });
   host.setAttribute("aria-hidden", "true");   // im Sichtbereich, aber nicht für Vorlesegeräte
   const comp = ports.createComponent();
+  const blocked = new Set<string>();
+  let mathAsSource = false;
+  let markdown = opts.markdown;
+  let stopRemote: (() => void) | null = null;
+  if (opts.remote === "block") {
+    // Schon stillgelegte Reste (`url()`) melden nichts; genannt wird die Adresse, nicht der ganze Stil-Text.
+    const remember = (ref: string): void => {
+      const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
+      if (url !== undefined) blocked.add(url);
+    };
+    markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; });
+    stopRemote = watchRemote(host, remember);
+  }
   const stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
   let lastChange = clock.now();
   try {
     const renderMs = positive(opts.renderTimeoutMs, RENDER_NOTE_TIMEOUT_MS);
-    const expectedMermaid = opts.expectedMermaid ?? countFences(opts.markdown, "mermaid");
+    const expectedMermaid = opts.expectedMermaid ?? countFences(markdown, "mermaid");
     let rendered = false;
     const hidden = opts.drawWhenHidden !== true && ports.visibility() === "hidden";
     if (hidden) findings.push({ kind: "window-hidden" });
     else try {
-      await waitForEmbedTargets(opts.markdown, opts.sourcePath, ports, positive(opts.cacheTimeoutMs, RENDER_NOTE_CACHE_TIMEOUT_MS), Math.max(1, positive(opts.settle?.pollMs, RENDER_NOTE_SETTLE_POLL_MS)), findings);
-      const r = await withTimeout(ports.render(opts.markdown, host, opts.sourcePath, comp), renderMs, clock);
+      await waitForEmbedTargets(markdown, opts.sourcePath, ports, positive(opts.cacheTimeoutMs, RENDER_NOTE_CACHE_TIMEOUT_MS), Math.max(1, positive(opts.settle?.pollMs, RENDER_NOTE_SETTLE_POLL_MS)), findings);
+      const r = await withTimeout(ports.render(markdown, host, opts.sourcePath, comp), renderMs, clock);
       if (r.timedOut) findings.push({ kind: "render-timeout", ms: renderMs });
       else rendered = true;
     } catch (e) {
@@ -253,8 +272,11 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
       }
       for (const el of Array.from(host.querySelectorAll(".mod-empty, .mod-empty-attachment"))) findings.push({ kind: "embed-missing", target: el.getAttribute("src") ?? "" });
     }
-    return await use({ root: host, findings });
+    if (stopRemote === null) return await use({ root: host, findings });
+    // Der Beobachter bleibt, solange der Rückruf läuft: ein Plugin zeichnet auch später noch in den Host.
+    return await use({ root: host, findings, remote: { blocked: [...blocked], mathAsSource } });
   } finally {
+    stopRemote?.();
     stopObserving();
     host.remove();
     comp.unload();

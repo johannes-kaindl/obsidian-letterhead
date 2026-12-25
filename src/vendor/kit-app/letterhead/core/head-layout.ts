@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/letterhead/core/head-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  PDF · Letterhead HEAD pass — sender/contact, head separator,
  *  address field, info-block/date line, fold+hole marks — as absolute
@@ -125,22 +125,30 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   // Mit Logo ersetzt das Bild den Namen — außer die Einstellung showNameWithLogo ist an: dann steht der Name
   // rechts neben dem Logo, auf dessen Höhe zentriert.
   const nameWithLogo = Boolean(model.logo && model.senderName && settings.showNameWithLogo);
+  // Unterkante des Namensblocks unter der Kopf-Oberkante, für die Trennlinie.
+  let nameBottomMm = 0;
   if ((!model.logo || nameWithLogo) && model.senderName) {
     const nm = upperName ? String(model.senderName).toUpperCase() : model.senderName;
     // Neben dem Logo steht der Name höchstens in 12 pt (das Logo ist dann auf 14 mm Höhe begrenzt, siehe main.ts).
-    const nameSz = nameWithLogo ? Math.min(nameSizePt, 12) : nameSizePt;
+    let nameSz = nameWithLogo ? Math.min(nameSizePt, 12) : nameSizePt;
     const nameX = leftPt + (nameWithLogo ? mmToPt((model.logoWidthMm || 0) + 4) : 0);
-    // Neben dem Logo ist die Breite begrenzt: der Name bricht an Wortgrenzen um (höchstens drei Zeilen), damit er
-    // nicht in die Kontaktzeilen läuft. Ohne Logo bleibt es bei einer Zeile wie bisher.
-    let nameLines = [nm];
-    if (nameWithLogo) {
-      const contactW = contact.reduce((w, c) => Math.max(w, textWidthPt(fonts.accent, contactPt, c)), 0);
-      const availPt = Math.max(mmToPt(20), rightEdge - contactW - mmToPt(6) - nameX);
-      nameLines = wrapWords(nm, availPt, (str) => textWidthPt(fonts.name, nameSz, str));
+    // Links der Kontaktzeilen ist die Breite begrenzt: ein langer Name bricht an Wortgrenzen um (höchstens drei Zeilen).
+    // Reicht die Höhe über der Anschrift dafür nicht (Form A) oder ist ein Wort allein zu breit, wird die Schrift kleiner, bis 9 pt.
+    const contactW = contact.reduce((w, c) => Math.max(w, textWidthPt(fonts.accent, contactPt, c)), 0);
+    const availPt = Math.max(mmToPt(20), rightEdge - (contact.length ? contactW + mmToPt(6) : 0) - nameX);
+    const zusatzMm = model.senderZusatz ? mmDown(9) * 1.2 : 0;
+    const blockMm = (lines: string[]) => lines.length * mmDown(nameSz) * 1.15 + zusatzMm;
+    const wrap = () => wrapWords(nm, availPt, (str) => textWidthPt(fonts.name, nameSz, str));
+    const fits = (lines: string[]) => (lines.length === 1 || blockMm(lines) <= g.addrTopMm - headTopMm - 4)
+      && lines.every((line) => textWidthPt(fonts.name, nameSz, line) <= availPt);
+    let nameLines = wrap();
+    while (nameSz > 9 && !fits(nameLines)) {
+      nameSz = Math.max(9, nameSz - 0.5);
+      nameLines = wrap();
     }
     const nameLineMm = mmDown(nameSz) * 1.15;
-    const nameBlockMm0 = nameLines.length * nameLineMm + (model.senderZusatz ? mmDown(9) * 1.2 : 0);
-    const nameTop = headTopMm + (nameWithLogo ? Math.max(0, ((model.logoHeightMm || 0) - nameBlockMm0) / 2) : 0);
+    const nameTop = headTopMm + (nameWithLogo ? Math.max(0, ((model.logoHeightMm || 0) - blockMm(nameLines)) / 2) : 0);
+    nameBottomMm = nameTop - headTopMm + blockMm(nameLines);
     nameLines.forEach((line, i) => T(0, nameX, baseAt(nameTop + i * nameLineMm, nameSz), line, fonts.name, nameSz));
     if (model.senderZusatz) T(0, nameX, baseAt(nameTop + (nameLines.length - 1) * nameLineMm + mmDown(nameSz) + 1.2, 9), model.senderZusatz, fonts.body, 9, MUTED);
   }
@@ -152,9 +160,8 @@ export function layoutHead(model: LetterHeadModel, settings: LetterheadSettings)
   // Trennlinie unter dem Briefkopf (entspricht border-bottom von .bk-head)
   if (model.logo || model.senderName || contact.length) {
     const logoMm = model.logo ? Math.min(22, g.addrTopMm - headTopMm - 8) : 0;
-    const nameBlockMm = (!model.logo && model.senderName) ? mmDown(nameSizePt) * 1.15 + (model.senderZusatz ? mmDown(9) * 1.2 : 0) : 0;
     const contactBlockMm = mmDown(contact.length * contactPt * 1.4);
-    let sepMm = headTopMm + Math.max(nameBlockMm, contactBlockMm, logoMm, 5) + 1.5;
+    let sepMm = headTopMm + Math.max(nameBottomMm, contactBlockMm, logoMm, 5) + 1.5;
     if (sepMm > g.addrTopMm - 3) sepMm = g.addrTopMm - 3;
     L(0, leftPt, yTopMmToPt(sepMm + off, PAGE_H_PT), rightEdge, yTopMmToPt(sepMm + off, PAGE_H_PT), 0.3 * PT_PER_MM, HAIRLINE);
   }

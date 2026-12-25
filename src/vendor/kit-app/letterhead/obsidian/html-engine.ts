@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/letterhead/obsidian/html-engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  HTML rendering engine — Desktop `window.print()` + on-screen
  *  preview. Kept deliberately (the two-engines model: HTML/CSS for
@@ -35,7 +35,10 @@
 import { Modal, Notice, type App } from 'obsidian';
 import { esc, escLines, normStil, toLines } from '../core/frontmatter';
 import { printViaFrame } from '../../../kit-obsidian/print-frame';
+import { applyPrintMedia, BREAK_ANYWHERE_CLASS, breakWideTables, MEASURE_FRAME_CLASS, MEASURE_FRAME_SIZE, sticksOut, WIDE_TABLE_RULES } from '../../../kit-obsidian/wide-tables';
 import { CSP_PRINT_WEBVIEW } from '../../../kit/csp';
+import { realClock } from '../../../kit-obsidian/clock';
+import { withTimeout } from '../../../kit/timeout';
 import { CALLOUT_ALIASES, CALLOUT_COLORS, calloutColor } from '../../../kit/pdf/callout-kinds';
 import {
   STILE,
@@ -194,6 +197,19 @@ export function buildCss(s: LetterheadSettings, stilKey: string | null | undefin
   .bk-body table{ border-collapse:collapse; margin:0 0 var(--bk-space); max-width:100%; }
   .bk-body th, .bk-body td{ border:0.25mm solid var(--bk-color-hairline); padding:1mm 2mm; text-align:left; vertical-align:top; }
   .bk-body th{ font-weight:bold; }
+  /* Nothing may be wider than the text block: Chromium then prints the whole letter smaller and cuts off the rest. A web address breaks only where it would run out
+     (break-word leaves the widths of table columns alone), a code line wraps like text. Which table cells break inside a word is measured: see fitLetter. */
+  .bk-betreff, .bk-body, .bk-enclosures{ overflow-wrap:break-word; }
+  .bk-body pre{ white-space:pre-wrap; overflow-wrap:anywhere; }
+  /* In a table cell code keeps its lines, or the cell shrinks to one character; only a cell that has to give way wraps it. */
+  .bk-body :is(td,th) pre{ white-space:pre; overflow-wrap:inherit; }
+  .bk-body .${BREAK_ANYWHERE_CLASS} pre{ white-space:pre-wrap; }
+  .bk-body .callout-title-inner{ min-width:0; }
+  ${WIDE_TABLE_RULES.trim()}
+  /* A letter is never wider than its text block; without this a large image runs over the right margin and off the sheet. */
+  .bk-body img{ max-width:100%; height:auto; }
+  /* A size given in the note (|200x50) keeps its ratio when it shrinks; where attr() takes no type yet, the ratio of the image itself applies. */
+  .bk-body img[width][height]{ aspect-ratio:attr(width type(<number>)) / attr(height type(<number>)); }
   /* Obsidian puts a copy button into every code block; on paper (browser PDF, print dialog, preview) it is a grey box with an icon. */
   .bk-body .copy-code-button{ display:none; }
   ${CALLOUT_CSS}
@@ -251,6 +267,45 @@ export function buildStandaloneDoc(letterHtml: string, css: string): string {
 export function buildChromiumDoc(letterHtml: string, css: string): string {
   return buildStandaloneDoc(letterHtml, css)
     .replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP_PRINT_WEBVIEW}">`);
+}
+
+/** Longer than any layout takes; a letter whose remote image never answers is measured without it. */
+const FIT_TIMEOUT_MS = 3000;
+
+/** Measures the letter as the print engine lays it out, in a hidden frame, and lets the cells that burst a table running off the sheet break inside words.
+ *  A letter where everything fits comes back as the very same text. `tooWide`: something still runs past the page (a table with dozens of columns, a wide formula);
+ *  Chromium then prints the letter smaller and cuts off the right edge, so the caller has to say it. A failed measurement must not stop the print. */
+export async function fitLetter(letterHtml: string, css: string, buildDoc: (html: string, css: string) => string): Promise<{ html: string; tooWide: boolean }> {
+  let frame: HTMLIFrameElement | null = null;
+  try {
+    const built = createEl('iframe', { cls: MEASURE_FRAME_CLASS, attr: { ...MEASURE_FRAME_SIZE, sandbox: 'allow-same-origin', 'aria-hidden': 'true', tabindex: '-1' } });
+    frame = built;
+    const loaded = new Promise<void>((resolve) => { built.addEventListener('load', () => resolve(), { once: true }); });
+    built.srcdoc = buildDoc(letterHtml, css);
+    activeDocument.body.appendChild(built);
+    // An image that never answers holds `load` back, not the layout: after the deadline the letter is measured as it stands.
+    await withTimeout(loaded, FIT_TIMEOUT_MS, realClock).catch(() => undefined);
+    const doc = built.contentDocument;
+    const letter = doc?.querySelector<HTMLElement>('.bk-letter');
+    if (!doc || !letter) throw new Error('the measuring frame stayed empty');
+    applyPrintMedia(doc);
+    const changed = breakWideTables(letter);
+    // `scrollWidth` misses what runs out to the left (dir="rtl"), what a scrolling wrapper hides and a sheet that is itself wider than the paper (the frame).
+    const tooWide = letter.scrollWidth > letter.clientWidth + 1 || letter.getBoundingClientRect().right > built.clientWidth + 1
+      || Array.from(letter.querySelectorAll('table')).some((table) => sticksOut(table, letter));
+    if (!changed) return { html: letterHtml, tooWide };
+    // The parser drops the first line break inside <pre>; written back as it stands, a letter would lose one empty line.
+    for (const pre of Array.from(letter.querySelectorAll('pre, listing, textarea'))) {
+      const first = pre.firstChild;
+      if (first?.nodeType === Node.TEXT_NODE && first.nodeValue?.startsWith('\n')) first.nodeValue = `\n${first.nodeValue}`;
+    }
+    return { html: letter.outerHTML, tooWide };
+  } catch (e) {
+    console.warn('Letterhead: could not measure the letter, it prints as it is', e);
+    return { html: letterHtml, tooWide: false };
+  } finally {
+    frame?.remove();
+  }
 }
 
 /* main.js.reference:665-679 */

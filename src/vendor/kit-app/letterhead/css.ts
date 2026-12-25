@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.164.2, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/letterhead/css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead — das CSS des Plugins (Welle 41): die eigenen Regeln, danach die Kit-Konstanten der Bausteine, die der Export zeichnet. Das Kit injiziert kein CSS: das Plugin kopiert `LETTERHEAD_CSS` mit Kopf in seine `styles.css`;
 // der Verdrahtungstest des Plugins vergleicht beide. Die eigentliche Brief-Gestaltung entsteht zur Laufzeit in `obsidian/html-engine.ts` und bleibt aus Obsidians CSS heraus.
 import { MODAL_TITLE_CSS } from "../../kit-obsidian/confirm";
 import { NOTE_PDF_CSS } from "../../kit-obsidian/note-pdf-export";
 import { PRINT_FRAME_CSS } from "../../kit-obsidian/print-frame";
+import { MEASURE_FRAME_CSS } from "../../kit-obsidian/wide-tables";
 import { PRINT_TO_PDF_CSS } from "../../kit-obsidian/print-to-pdf";
 import { RENDER_NOTE_CSS } from "../../kit-obsidian/render-note";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
@@ -82,6 +83,8 @@ export const LETTERHEAD_CSS: string = [
   PRINT_TO_PDF_CSS.trim(),
   "/* Versteckter Rahmen des Druckdialogs (Kit: PRINT_FRAME_CSS): neben dem Bild, nicht verborgen. */",
   PRINT_FRAME_CSS.trim(),
+  "/* Versteckter Rahmen, in dem der Brief vor dem Druck gemessen wird (Kit: MEASURE_FRAME_CSS): so breit wie das Papier. */",
+  MEASURE_FRAME_CSS.trim(),
   "/* Zeilen „Theme“ der Einstellungen (Kit: THEME_SETTINGS_CSS) mit dem Status-Indikator ihrer Warnzeilen (STATUS_INDICATOR_CSS). */",
   THEME_SETTINGS_CSS.trim(),
   STATUS_INDICATOR_CSS.trim(),

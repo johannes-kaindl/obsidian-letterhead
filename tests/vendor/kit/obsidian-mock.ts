@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Self-contained Obsidian test double for obsidian-kit.
 // - Zero external imports (NOT from "obsidian", NOT from "vitest").
 // - Consumed via vitest `resolve.alias` as a drop-in for `import ... from "obsidian"`,
@@ -1069,6 +1069,9 @@ export function debounce<T extends (...args: any[]) => any>(fnToDebounce: T, _ti
   return Object.assign(((...args: Parameters<T>) => fnToDebounce(...args)) as unknown as T, { run() {}, cancel() {} });
 }
 
+/** Die laufende Obsidian-Version des Doubles: der Floor der Plugins. */
+export const apiVersion = "1.16.2";
+
 export const Platform = {
   isMobile: false,
   isPhone: false,
@@ -1199,6 +1202,7 @@ export function makeFakeApp(): any {
       getMostRecentLeaf: fn().mockReturnValue(null),
       on: fn(),
       off: fn(),
+      offref: fn(),
       revealLeaf: fn(),
       onLayoutReady: fn((cb: any) => { if (typeof cb === "function") cb(); }),
     }),

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.135.0, src/ts/pure/print-document.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.146.0, src/ts/pure/print-document.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Build the self-contained HTML document that a PDF print run takes, and the `@page` block that
  *  sets its paper.
  *
@@ -10,8 +10,8 @@
  *  - Attribute values are escaped by `escapeHtmlAttr` (`&`, `"`, `'`, `<`, `>`); the apostrophe was added in Welle 36 (h1c) when the
  *    private copy gave way to `html-escape`: a CSP value such as `default-src 'none'` or `script-src 'sha256-…'` is safe in an attribute
  *    quoted with either quote, and the browser decodes it back to the same policy.
- *  - Inside `<style>` every `<` becomes the CSS escape `\3C ` (so `</style` cannot close the element
- *    and no `<script` survives); a `<` is never valid CSS outside a string, so no real rule changes.
+ *  - Inside `<style>` the end tag is defused (`</style` → `<\/style`, `safeStyle`), so nothing can close the element; every other `<` stays
+ *    (range queries such as `@media (width < 600px)`). A NUL becomes U+FFFD.
  *  - Footer text is a CSS string: `\`, `"`, `<` and line breaks are escaped. Colour values are
  *    literals; `{ } ; < > " ' \` and line breaks are stripped from them so a value cannot leave
  *    its declaration. `@page` takes literal colours only, never `var()`: the page context does not
@@ -35,8 +35,10 @@ export interface PrintDocumentInput {
   csp: string;
 }
 
-function safeStyle(css: string): string {
-  return css.replace(/</g, "\\3C ");
+/** CSS for a `<style>` element: only the end tag is defused (`</style` → `<\/style`), every other `<` stays (`@media (width < 600px)` must
+ *  keep working). NUL becomes U+FFFD as the HTML parser would make it, so a digest of this text matches what the browser hashes. */
+export function safeStyle(css: string): string {
+  return css.replace(/\0/g, "\ufffd").replace(/<\/(?=style)/gi, "<\\/");
 }
 
 export function buildPrintDocument(input: PrintDocumentInput): string {

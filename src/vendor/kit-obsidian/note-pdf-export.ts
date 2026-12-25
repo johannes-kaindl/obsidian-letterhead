@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/obsidian/note-pdf-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/note-pdf-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, Verdrahtung mit Obsidian (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/obsidian/export-desktop.ts` und `main.ts` `renderVector`, `decodeImage`).
 //
 // Zwei Wege, ein Ergebnis in Bytes; Ablauf, Ausgabeziel, Fortschritt und Texte gehören dem Verbraucher:
@@ -96,6 +96,8 @@ export interface DesktopNotePdfInput {
   checkpoint: NotePdfCheckpoint;
   print: typeof printHtmlToPdf;
   warn?: NotePdfWarn;
+  /** Wie viele Bilder sich nicht laden ließen und im PDF als kaputtes Bild stehen; gerufen nur ab eins, vor dem Druck. `warn` nennt jedes einzeln (für die Konsole). */
+  onMissingImages?: (count: number) => void;
   theme?: DesktopNotePdfTheme;
 }
 
@@ -195,7 +197,8 @@ export async function renderDesktopNotePdf(input: DesktopNotePdfInput): Promise<
       addTitleAndMetadata(host, input);
       markPageBreaks(host, settings.pageBreakMarker);
       // Der Gast hat kein app://-Origin: Bilder gehen als data:-URL hinein (Kit-Baustein `inlineImages`, 15 s je Bild), was scheitert, bleibt stehen.
-      await inlineImages(host, { timeoutMs: NOTE_PDF_IMAGE_TIMEOUT_MS, onFail: (src, e) => { warn(`note-pdf-export: image not inlined ${src}`, e); } });
+      const images = await inlineImages(host, { timeoutMs: NOTE_PDF_IMAGE_TIMEOUT_MS, onFail: (src, e) => { warn(`note-pdf-export: image not inlined ${src}`, e); } });
+      if (images.failed.length > 0) input.onMissingImages?.(images.failed.length);
       const theme = input.theme ?? {};
       // Was ein gewähltes Theme nicht wörtlich nennt, kommt für die Seitenzahl aus dem laufenden Dokument; ohne Farbe stünde sie schwarz auf dunklem Grund.
       const probed = probeColors(host);

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.2, src/apps/letterhead/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/letterhead/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Frontmatter field resolution (German-first, with aliases)
  *

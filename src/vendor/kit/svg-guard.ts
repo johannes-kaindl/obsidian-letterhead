@@ -1,4 +1,4 @@
-// vendored from code-kit@0.135.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.146.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CSS_RISKY, CSS_RISKY_PLAIN, DEFAULT_MAX_ATTRIBUTES, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
 import { cssFragmentIds, decodeFragmentId, parseCssDeclarations, parseCssRules, type CssRule } from "./css-rules";
 import { errorMessage } from "./error-message";
@@ -1205,6 +1205,7 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
   // one may be invalid or lose to `!important`); collected here and written once, so many declarations stay linear
   const filters = new Map<string, number>(), masks = new Map<string, number>(), clips = new Map<string, number>();
   const markers: Partial<Record<keyof Effect["markers"], Set<string>>> = {};
+  const paints: Partial<Record<"fill" | "stroke", Set<string>>> = {};
   for (const [name, raw] of decls) {
     const kind = kindOf(name);
     if (kind === null || kind === "custom" || !isRelevant(name, raw, true)) continue;
@@ -1240,7 +1241,8 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
         if (lc === "inherit" || lc === "unset" || lc === "revert") break;
         const slot = name.toLowerCase().endsWith("stroke") ? "stroke" : "fill";
         // every declaration counts, the cascade is not evaluated: of several, all references are kept
-        f[slot] = f[slot] === undefined ? idsOf() : [...new Set([...f[slot], ...idsOf()])];
+        const into = (paints[slot] ??= new Set());
+        for (const id of idsOf()) into.add(id);
         if (lc.includes("context-")) f[`${slot}Context`] = true;
         break;
       }
@@ -1274,6 +1276,8 @@ function effectOf(decls: ReadonlyArray<readonly [string, string]>, reader: Reade
   }
   if (fx !== null) {
     fx.filters = occurrences(filters); fx.masks = occurrences(masks); fx.clips = occurrences(clips);
+    if (paints.fill !== undefined) fx.fill = Array.from(paints.fill);
+    if (paints.stroke !== undefined) fx.stroke = Array.from(paints.stroke);
     for (const slot of ["marker-start", "marker-mid", "marker-end"] as const) { const set = markers[slot]; if (set !== undefined) fx.markers[slot] = Array.from(set); }
   }
   return fx;
@@ -1530,6 +1534,7 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
     const isGradient = (id: string): boolean => /^(?:linear|radial)Gradient$/.test(byId.get(id)?.localName ?? "");
     const m: Merged = { fx, markers: {}, fillContext: pm?.fillContext === true || list.some((e) => e.fillContext === true), strokeContext: pm?.strokeContext === true || list.some((e) => e.strokeContext === true), fillGradient: pm?.fillGradient === true || list.some((e) => e.fill?.some(isGradient) === true), strokeGradient: pm?.strokeGradient === true || list.some((e) => e.stroke?.some(isGradient) === true) };
     const slotSets: Record<"marker-start" | "marker-mid" | "marker-end", Set<string>> = { "marker-start": new Set(), "marker-mid": new Set(), "marker-end": new Set() };
+    const paintSets: Partial<Record<"fill" | "stroke", Set<string>>> = {};
     for (const e of list) {
       mostOften(filters, e.filters);
       mostOften(masks, e.masks);
@@ -1542,8 +1547,12 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
       fx.scaleBound = Math.max(fx.scaleBound, e.scaleBound);
       if (e.animated) fx.animated = true;
       // of several paints every reference is kept (the cascade is not evaluated: specificity, !important, order, media, invalid values)
-      if (e.fill !== undefined) m.fill = m.fill === undefined ? e.fill : [...new Set([...m.fill, ...e.fill])];
-      if (e.stroke !== undefined) m.stroke = m.stroke === undefined ? e.stroke : [...new Set([...m.stroke, ...e.stroke])];
+      for (const slot of ["fill", "stroke"] as const) {
+        const ids = e[slot];
+        if (ids === undefined) continue;
+        const into = (paintSets[slot] ??= new Set());
+        for (const id of ids) into.add(id);
+      }
       // the cascade is not evaluated (specificity, !important, order): of several periods the smallest counts, a dash is off only if every declaration says so
       if (e.dash !== undefined) m.dash = m.dash === undefined || m.dash === 0 ? e.dash : e.dash === 0 ? m.dash : Math.min(m.dash, e.dash);
       for (const s of ["marker-start", "marker-mid", "marker-end"] as const) { const v = e.markers[s]; if (v !== undefined) { m.markers[s] ??= []; for (const id of v) slotSets[s].add(id); } }
@@ -1554,6 +1563,8 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
         if (e.inherit.clip === true) { for (const id of pm.fx.clips) clips.add(id); fx.clipShapes = Math.max(fx.clipShapes, pm.fx.clipShapes); }
       }
     }
+    if (paintSets.fill !== undefined) m.fill = Array.from(paintSets.fill);
+    if (paintSets.stroke !== undefined) m.stroke = Array.from(paintSets.stroke);
     // the inherited paint stays unless the element's own attribute or `style=` replaces it and no style sheet could say otherwise
     for (const slot of ["fill", "stroke"] as const) {
       const own = m[slot], from = pm?.[slot];
@@ -1896,6 +1907,8 @@ export function checkSvg(input: string, options: SvgGuardOptions = {}): SvgGuard
       problems.push({ code: "forbidden-element", element: name, detail: `<${name}> is not on the allowlist of SVG elements` });
     }
     if (name === "style" && el.namespaceURI === SVG_NS) {
+      // an element inside <style> is refused: its text is not what a browser applies
+      if (el.firstElementChild !== null) problems.push({ code: "forbidden-element", element: el.firstElementChild.localName, detail: "an element inside <style> is not allowed" });
       for (const reason of cssReasons(el.textContent ?? "")) problems.push({ code: "unsafe-css", element: name, detail: `<style> contains ${reason}` });
     }
 
