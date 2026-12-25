@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- After **Export letter as PDF** on the desktop, a notice says how many images could not be loaded and show as broken images in the PDF.
+- If a letter uses a theme file from your **Themes folder** that refers to something outside its own file (`@import` or a foreign `url()`), a notice says that this part is missing and names the line.
+
+### Fixed
+
+- A wide table, a long line of code or a long web address no longer shrinks the whole letter in the browser PDF, the print dialog and the preview, and no text is lost at the right edge. Long lines wrap. In a table that runs off the sheet, only the cells that are too wide break inside words. If something still does not fit, for example a table with more than about 25 columns, a notice says so. Letters where everything fits print as before.
+- A long sender name in the vector PDF no longer runs into the contact lines: from about 40 characters on (fewer if a contact line is long or a logo stands next to the name) it wraps to up to three lines and gets smaller, down to 9 pt, where the space is not enough. Shorter names look the same as before. A name that does not fit even at 9 pt can still run into the contact lines.
+- An image wider than the text no longer runs over the margin or makes the whole letter print smaller in the browser PDF, the print dialog and the preview. It is reduced to the width of the text, and a size given in the note keeps its ratio.
+- If `data.json` is there but cannot be read when Obsidian starts (damaged or half synced), the plugin no longer overwrites it with default settings on its own.
+- If a synced settings file arrives while the plugin is saving a change you just made, that change is no longer lost.
+
 ## [1.17.4] — 2026-12-24
 
 ### Fixed
