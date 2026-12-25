@@ -1217,19 +1217,22 @@ async function pruefeBreites(cdp: Cdp, vaultDir: string, behalten: boolean): Pro
   raeumePdfs(vaultDir);
   await setSettings(cdp, { outputMode: 'nextToNote', outputFolder: '', filenameTemplate: '{notiz}' });
   interface Wort { t: string; x0: number; x1: number; hoehe: number }
+  // Woran es lag, steht im Bericht: keine Datei, Poppler gescheitert oder statt des Browser-PDFs das Vektor-PDF.
+  const gruende: string[] = [];
   const druck = async (notiz: string): Promise<{ worte: Wort[]; blatt: number; warnt: boolean } | null> => {
     const ziel = join(vaultDir, `${notiz}.pdf`);
     const notice = await exportPdf(cdp, `${notiz}.md`, 'export-letter');
-    if (!(await warteAufDatei(ziel, 30_000))) return null;
+    if (!(await warteAufDatei(ziel, 30_000))) { gruende.push(`${notiz}: keine Datei nach 30 s, Meldung „${notice}“`); return null; }
     const r = spawnSync('pdftotext', ['-bbox', ziel, '-'], { encoding: 'utf8' });
-    if (r.status !== 0 || !readFileSync(ziel).toString('latin1').includes('Skia/PDF')) return null;
+    if (r.status !== 0) { gruende.push(`${notiz}: pdftotext Exit ${r.status ?? '—'} ${r.error?.message ?? r.stderr.trim()}`); return null; }
+    if (!readFileSync(ziel).toString('latin1').includes('Skia/PDF')) { gruende.push(`${notiz}: kein Browser-PDF, Meldung „${notice}“`); return null; }
     const worte = [...r.stdout.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)</g)].map((m) => ({ t: m[5] ?? '', x0: Number(m[1]), x1: Number(m[3]), hoehe: Number(m[4]) - Number(m[2]) }));
     return { worte, blatt: Number(/<page width="([\d.]+)"/.exec(r.stdout)?.[1] ?? 0), warnt: /wider than the page|breiter als die Seite/.test(notice) };
   };
   const normal = (await druck('Smoke'))?.worte.find((w) => w.t.startsWith('MARKBODY'))?.hoehe ?? 0;
   const rechnung = await druck('Smoke-Rechnung'), breit = await druck('Smoke-Breit'), vierzig = await druck('Smoke-Breit-40');
   if (normal === 0 || rechnung === null || breit === null || vierzig === null) {
-    for (const name of [RECHNUNG, BREIT, HINWEIS] as const) unmeasured(name, 'Gegenstand nicht erreicht: ein Browser-PDF fehlt oder pdftotext (Poppler) ist nicht verfügbar');
+    for (const name of [RECHNUNG, BREIT, HINWEIS] as const) unmeasured(name, `Gegenstand nicht erreicht: ${gruende.join(' · ') || 'MARKBODY steht nicht im Browser-PDF von Smoke'}`);
     raeumePdfs(vaultDir);
     return;
   }
