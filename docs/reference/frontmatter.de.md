@@ -12,7 +12,7 @@ Alle Felder sind optional. Fehlt ein Wert, greift der Standard aus den Plugin-Ei
 
 Dieses Plugin ist deutsch-first mit englischen Aliassen: Die Feldliste unten führt die **deutschen Feldnamen** als primär (`empfaenger`, `absender`, …) und nennt die englischen Aliasse als Alternative, die ebenfalls funktionieren. Nutze, was dir lieber ist — sie sind austauschbar.
 
-Schnellstart: Der Befehl **Insert letter frontmatter into note** (auch als Button in den Einstellungen unter „Frontmatter") ergänzt alle Brief-Felder in der aktiven Notiz, ohne vorhandene Werte zu überschreiben — mit deutschen Feldnamen bei Briefsprache Deutsch, englischen (`recipient`, `subject`, …) bei Englisch. Leere Felder sind harmlos (es greift der Einstellungs-Standard). Die Einstellungen zeigen zusätzlich eine kompakte Feldübersicht.
+Schnellstart: Der Befehl **Brief-Frontmatter in Notiz einfügen** (auch als Button **In aktive Notiz einfügen** in den Einstellungen unter **Frontmatter (pro Brief)**) ergänzt Empfänger, Betreff, Anrede, Ort, Datum, Anlagen, Grußformel, Unterschrift, Stil, Infozeile, Sprache und die freien Zeilen `info_1` bis `info_4` in der aktiven Notiz, ohne vorhandene Werte zu überschreiben — mit deutschen Feldnamen bei Briefsprache Deutsch, englischen (`recipient`, `subject`, …) bei Englisch. Leere Felder sind harmlos (es greift der Einstellungs-Standard). Die Einstellungen zeigen zusätzlich eine kompakte Feldübersicht.
 
 ## Brief-Inhalt
 
@@ -24,17 +24,17 @@ Schnellstart: Der Befehl **Insert letter frontmatter into note** (auch als Butto
 | `gruss` | `grußformel`, `grussformel`, `closing`, `signoff` | Grußformel; Default aus Einstellungen, sonst Sprach-Standard („Mit freundlichen Grüßen" / „Kind regards"). |
 | `unterschrift` | `signatur`, `signature`, `gezeichnet` | Name unter dem Gruß; Default = Absendername. |
 | `ort` | `place`, `stadt`, `city` | Ort für die Orts-/Datumszeile. |
-| `datum` | `date` | ISO `2026-06-09` empfohlen; fehlt = heute. Formatierung über die Einstellung **Date locale**. |
+| `datum` | `date` | ISO `2026-06-09` empfohlen; fehlt = heute. Formatierung über die Einstellung **Datums-Locale**. |
 | `anlagen` | `anlage`, `attachments`, `enclosures` | Anlagenvermerk unter der Unterschrift — Liste, ein Punkt pro Anlage. Bei genau einem Eintrag lautet das Label „Anlage", sonst „Anlagen" (in englischen Briefen: „Enclosure" / „Enclosures"). |
 
 ## Design pro Brief
 
-Überschreibt die Einstellungen **Style**, **Info line** und **Letter language** für diesen einen Brief.
+Überschreibt die Einstellungen **Stil**, **Infozeile** und **Briefsprache** für diesen einen Brief.
 
 | Feld | Aliasse | Werte |
 |------|---------|-------|
 | `stil` | `style`, `design`, `variante` | `a` (`sachlich`) · `b` (`klassisch`) · `c` (`technisch`) — die Kurzcodes entsprechen der Einstellungs-UI, also funktioniert `stil: a` |
-| `infozeile` | `layout` | `vollstaendig` (auch `full`, `infoblock`) · `nurdatum` (auch `minimal`, `datum`) — beim englischen Alias `info line` das Leerzeichen beachten, z. B. `info line: "full"`, oder den Alias ohne Leerzeichen `infozeile: full` nutzen |
+| `infozeile` | `layout` | `vollstaendig` (auch `full`, `infoblock`) · `nurdatum` (auch `minimal`, `datum`). `layout` setzt die Infozeile, nicht die Einstellung **Layout**. |
 | `sprache` | `language`, `lang` | `de` · `en` — Sprache der gedruckten Labels (Anlagen/Enclosures, Infoblock, Standard-Grußformel). |
 
 ## Infoblock (DIN-Layout, Infozeile „Vollständig")
@@ -72,7 +72,7 @@ Reihenfolge: feste Felder → `info_1`–`info_4` → `info`-Map → „Datum".
 
 ## Absender pro Brief überschreiben
 
-Überschreibt das Absender-Profil aus den Einstellungen — praktisch für mehrere Absender oder ein self-contained Beispiel. Name (oder Logo) steht links im Briefkopf, Straße/Ort/Telefon/E-Mail/Web rechts als Kontaktblock.
+Überschreibt das Absender-Profil aus den Einstellungen — praktisch für mehrere Absender oder ein self-contained Beispiel. Name (oder Logo) steht links im Briefkopf, Straße/Ort/Telefon/E-Mail/Web rechts als Kontaktblock. Die **Rücksendeangabe** hat kein eigenes Feld: In den Einstellungen gefüllt, steht sie in jedem Brief mit DIN-Layout; bleibt sie leer, folgt sie dem Absender des Briefs.
 
 ### Einfach: `absender` als Liste
 

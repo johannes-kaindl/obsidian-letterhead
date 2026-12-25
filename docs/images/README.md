@@ -5,7 +5,7 @@ The images in this folder are recorded by `scripts/shots.ts` (`npm run shots`) a
 | File | Class | Referenced by | Must show |
 |---|---|---|---|
 | `hero-clip.webp` | hero-video | `README.md`, `README.de.md` | The README clip from clipwerk (`plugins/letterhead`, built with `bin/plugin-stueck letterhead`) from the recording `brief/` (§ Store listing): the recipient property, the command palette, the letter preview, the scroll to the address field. Every action is announced before it happens. 11.5 s, 1280 px wide, animated WebP. Not recorded by `npm run shots`. |
-| `settings.png` | feature | `README.md`, `README.de.md` | The Letterhead settings overview (since 1.16.0): help row and the sub-pages Letter, Sender profile, Elements, Frontmatter, Storage, Appearance, Advanced |
+| `settings.png` | feature | `README.md`, `README.de.md` | The Letterhead settings in the default layout **Jump menu**: help row, then the menu **Overview** with one row per section (Letter, Sender profile, Elements, Frontmatter (per letter), Storage, Appearance, Advanced), a down arrow at each row; the sections follow further down on the same page |
 | `note-and-frontmatter.png` | feature | `README.md`, `README.de.md` | The `Quotation` note with its letter frontmatter properties |
 | `hero-din-de.png` | feature | `README.md`, `README.de.md` | The printed result: a DIN 5008 letter in German (rendered by `tools/render-hero.sh`) |
 | `hero-modern-en.png` | feature | `README.md`, `README.de.md` | The printed result: a Modern letter in English (rendered by `tools/render-hero.sh`) |

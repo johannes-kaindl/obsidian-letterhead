@@ -12,7 +12,7 @@ All fields are optional. If a value is missing, the default from the plugin sett
 
 This plugin is German-first with English aliases: the field list below leads with the **English aliases** for an international audience, and notes the German names that also work. Use whichever you prefer — they are interchangeable.
 
-Quick start: The command **Insert letter frontmatter into note** (also a button in the settings under "Frontmatter") adds all letter fields to the active note without overwriting existing values — with English field names when the letter language is English, German names (`empfaenger`, `betreff`, …) when it is German. Empty fields are harmless (the settings default applies). The settings also show a compact field overview.
+Quick start: The command **Insert letter frontmatter into note** (also the button **Insert into active note** in the settings under **Frontmatter (per letter)**) adds recipient, subject, salutation, place, date, enclosures, closing, signature, style, info line, language and the free rows `info_1` to `info_4` to the active note without overwriting existing values — with English field names when the letter language is English, German names (`empfaenger`, `betreff`, …) when it is German. Empty fields are harmless (the settings default applies). The settings also show a compact field overview.
 
 ## Letter content
 
@@ -34,7 +34,7 @@ Overrides the **Style**, **Info line** and **Letter language** settings for this
 | Field | Aliases | Values |
 |-------|---------|--------|
 | `style` | `stil`, `design`, `variante` | `a` (`sachlich`) · `b` (`klassisch`) · `c` (`technisch`) — the short codes match the settings UI, so `style: a` works |
-| `info line` (`infozeile`) | `layout` | `vollstaendig` (also `full`, `infoblock`) · `nurdatum` (also `minimal`, `datum`) — mind the space in the key, e.g. `info line: "full"`, or use the no-space alias `infozeile: full` |
+| `layout` | `infozeile` | `vollstaendig` (also `full`, `infoblock`) · `nurdatum` (also `minimal`, `datum`). Sets the info line, not the **Layout** setting. |
 | `language` | `sprache`, `lang` | `de` · `en` — language of the printed labels (Anlagen/Enclosures, info block, default closing). |
 
 ## Info block (DIN layout, info line "Full")
@@ -72,7 +72,7 @@ Order: fixed fields → `info_1`–`info_4` → `info` map → "Date".
 
 ## Override the sender per letter
 
-Overrides the sender profile from the settings — handy for multiple senders or a self-contained example. The name (or logo) sits on the left of the letterhead, the street/city/phone/email/web on the right as a contact block.
+Overrides the sender profile from the settings — handy for multiple senders or a self-contained example. The name (or logo) sits on the left of the letterhead, the street/city/phone/email/web on the right as a contact block. The **Return address line** has no field of its own: filled in the settings, it stands in every letter with the DIN layout; left empty, it follows the sender of the letter.
 
 ### Simple: `sender` as a list
 

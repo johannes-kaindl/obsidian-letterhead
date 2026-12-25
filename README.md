@@ -18,11 +18,11 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 <sub><b>DIN 5008</b> (German) · <b>Modern</b> (English) — two layouts, two letter languages.</sub>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Letterhead settings overview: help row and the sections Letter, Sender profile, Elements, Frontmatter, Storage, Appearance and Advanced" width="290">
+  <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/settings.png" alt="Letterhead settings: help row, then one row each for the sections Letter, Sender profile, Elements, Frontmatter (per letter), Storage, Appearance and Advanced" width="290">
   <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-letterhead/main/docs/images/note-and-frontmatter.png" alt="Obsidian note whose frontmatter properties hold the letter fields" width="300">
 </p>
 
-<sub>The settings tab and a note whose properties hold the letter fields.</sub>
+<sub>The settings with their overview, and a note whose properties hold the letter fields.</sub>
 
 
 ## Features
@@ -30,14 +30,14 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 - **Letters from your notes:** a note's frontmatter holds the metadata, the note body (Markdown) becomes the letter text — one command turns it into a finished, formatted business letter.
 - **PDF export & printing, everywhere:** one command, **Export letter as PDF**, picks the way itself. Desktop (macOS/Windows/Linux) → the letter is rendered as HTML/CSS and printed to a PDF file by the browser engine inside Obsidian — no print dialog, and your Custom CSS applies; **iPhone/iPad** → a real, text-selectable **vector PDF** generated inside the plugin and shared with **one tap** (system share sheet → “Save to Files” or send anywhere). The built-in PDF engine has no runtime dependencies and needs no network of its own — no Electron, no Node — and renders rich letter bodies (tables, embedded images, code blocks, multi-page pagination), not just plain text. Anything it cannot represent is reported as a notice rather than silently dropped. Two more commands: **Export letter as PDF (vector, fixed DIN layout)** builds that vector PDF on any platform (it reads only the plain `--bk-*` values from your Custom CSS), and **Print letter (print dialog)** opens the operating system's print dialog for paper (desktop only). If the browser PDF fails, the export falls back to the vector PDF and tells you. Page margins are set automatically (page 1: 10 mm top, continuation pages: 25 mm, bottom: 20 mm) — DIN positions stay paper-exact. The mobile PDF uses the standard PDF typefaces (Helvetica/Times/Courier), so files stay tiny and open identically in any viewer.
 - **Two layouts:** `DIN 5008` (German standard, ready for a window envelope) and `Modern` (international) — choose in **Settings → Layout**.
-- **Three styles via dropdown:** matter-of-fact (sans), classic (serif), technical (monospaced accents) — plus a full info block or a plain date line; both overridable per letter in frontmatter.
+- **Three styles via dropdown:** Neutral (sans-serif), Classic (serif), Technical (monospaced accents) — plus a full info block or a plain date line; both overridable per letter in frontmatter.
 - **Bilingual:** the plugin UI follows the Obsidian app language (English/German); the letter language is a separate setting — German or English letter labels (Anlagen/Enclosures, Ihr Zeichen/Your ref., …), switchable per letter via the `sprache` frontmatter field.
 - **Metadata from frontmatter:** recipient and sender as YAML lists, subject, salutation, closing, date, info block (incl. tax number + free-form rows), enclosures — German and English field aliases. The command **Insert letter frontmatter into note** scaffolds the fields; the settings tab shows a field reference.
 - **Sender profile** in the settings, overridable per letter (list `absender`/`sender` or individual fields).
 - **Paginated preview:** shows the final A4 sheets including page breaks.
 - **DIN extras:** fold marks (105/210 mm or 87/192 mm), hole mark (148.5 mm), print-offset fine-tuning for the envelope window.
 - **No CSS required** — style and info line are plain settings; for fine-tuning there are documented CSS design tokens + a one-click commented preset.
-- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: an `http` or `https` image that your letter's body itself contains is loaded when the letter is rendered, that is when you preview, print or export it (on a desktop export with a 15 second limit per image); a letter without web images makes no request.
+- **Local, no telemetry** — no tracking and no servers of the plugin; rendering happens locally (Obsidian's built-in browser engine on desktop, the plugin's own PDF engine on mobile). The only network traffic: web content that your letter's body itself contains, such as an `http` or `https` image or an embedded web page or video, is loaded when the letter is rendered, that is when you preview, print or export it (images on a desktop export with a 15 second limit each); a letter without web content makes no request.
 - TypeScript, esbuild-bundled, no runtime dependencies, mobile-ready (`isDesktopOnly: false`), AGPL-3.0.
 
 ## Requirements
@@ -45,7 +45,7 @@ An Obsidian plugin that turns a note into a professionally formatted business le
 - **Obsidian 1.16.2 or newer** (desktop and mobile — the plugin is not desktop-only).
 - **Desktop:** macOS, Windows or Linux. Export writes a PDF file with Obsidian's built-in browser engine; the operating system's print dialog is a separate command for paper.
 - **iPhone/iPad:** iOS/iPadOS. Export produces a vector PDF inside the plugin and hands it to the system share sheet.
-- **Nothing else.** No runtime dependencies, no Node or Electron APIs, no telemetry; without web images in the letter the plugin works fully offline.
+- **Nothing else.** No runtime dependencies, no Node APIs, no telemetry; without web content in the letter the plugin works fully offline. The desktop export uses the browser engine Obsidian ships with (Electron's `<webview>`), the vector PDF does not need it.
 - For building from source: **Node.js** and npm (see [Development](#development)).
 
 ## Install
@@ -78,7 +78,7 @@ Or download `letterhead.zip` from the release — it contains exactly these file
 
 ```bash
 # Copy the plugin into your vault
-cp manifest.json main.js styles.css versions.json \
+cp manifest.json main.js styles.css \
    "<your-vault>/.obsidian/plugins/letterhead/"
 
 # …or, from a clone with OBSIDIAN_PLUGIN_DIR exported:
@@ -91,13 +91,13 @@ Then: Obsidian → Settings → Community plugins → reload → enable **Letter
 
 1. Open a note and scaffold the fields with **Insert letter frontmatter into note** (or see the [example](examples/example-letter.md)), then fill them in.
 2. Run **Export letter as PDF** (command palette or the envelope ribbon icon). Use **Open letter preview** for a paginated preview first.
-3. **Desktop:** the PDF is written to your **Output destination** (next to the note by default) — no dialog. For paper run **Print letter (print dialog)** instead and keep scaling at 100%. **iPhone/iPad:** the finished PDF is saved to your **Output destination** and, where that target is *Share / open in another app*, handed to the system share sheet — tap **Save to Files** or send it anywhere.
+3. **Desktop:** the PDF is written to your **Output destination** (next to the note by default) — no dialog. For paper run **Print letter (print dialog)** instead and keep scaling at 100%. **iPhone/iPad:** the finished PDF is saved to your **Output destination** and then offered in the system share sheet: tap **Save to Files** or send it anywhere. With *Share / open in another app* it is only shared, not saved to a visible folder of your vault.
 
 The note body below the frontmatter is the letter text and is rendered as Markdown.
 
 ## Command line
 
-Letterhead adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>` against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The exit code of the command line is 0 also when a call fails: an error is a line starting with `Error: ` on standard output, and with `format=json` an answer with `"ok": false`.
+Letterhead adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>` against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The same answer comes while Letterhead has not started because its settings file cannot be read ([Troubleshooting](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/troubleshooting.md#letterhead-has-not-started)). The exit code of the command line is 0 also when a call fails: an error is a line starting with `Error: ` on standard output, and with `format=json` an answer with `"ok": false`.
 
 | Command | Parameters | What it does |
 |---|---|---|
@@ -135,8 +135,8 @@ $ obsidian letterhead:export path=letters/First.md dry-run format=json
 {"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
 ```
 
-- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads `http` and `https` images the letter text contains. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
-- **`insert-frontmatter` writes the whole frontmatter block anew** (that is Obsidian's own frontmatter writer): the values stay, a YAML comment in the block is lost. A block that is not valid YAML is refused and left as it is.
+- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its target (custom folder, attachment folder), shows the same notices in the app as the command does, and loads web content the letter text contains, such as `http` and `https` images. A dry run creates nothing, not even the attachment folder; in the rare case that the path there cannot be told without creating it, the dry run is refused and says so.
+- **`insert-frontmatter` writes the whole frontmatter block anew**, in the editor if the note is open there: the values stay, a YAML comment in the block is lost. A block that is not valid YAML and a note that is not stored as UTF-8 are refused and left as they are.
 - **Duration:** the sample letters, also one with a local image, took about a second. Long letters and letters with remote images have not been measured from the command line.
 
 ## Configuration
@@ -145,19 +145,19 @@ Everything is configured in **Settings → Letterhead**; nothing requires CSS. T
 
 | Area | What you set there |
 |------|--------------------|
-| **Letter** | `DIN 5008` or `Modern`; one of three styles (matter-of-fact / classic / technical); full info block or plain date line; DIN form A (27 mm) or B (45 mm); **letter language** (German or English printed labels, separate from the plugin's UI language); default closing. |
-| **Sender profile** | Name, addition, street, postcode/city, phone, email, web, and the return-address line for the envelope window. Every field is overridable per letter in the frontmatter. |
+| **Letter** | `DIN 5008` or `Modern`; one of three styles (Neutral / Classic / Technical); full info block or plain date line; DIN form A (27 mm) or B (45 mm); **letter language** (German or English printed labels, separate from the plugin's UI language); default closing. |
+| **Sender profile** | Name, addition, street, postcode/city, phone, email, web, and the return address line for the envelope window. Every field except the return address line is overridable per letter in the frontmatter; left empty, that line follows the sender of the letter. |
 | **Elements** | Fold marks, hole mark, print offset (shifts the content down if the address sits too high in the window), logo instead of the sender name (optionally with the name next to it). |
 | **Frontmatter (per letter)** | The fields a letter takes from its note, and a button that inserts them. |
 | **Storage** | Output destination, custom folder, filename template. |
-| **Appearance** | Theme, themes folder, print profile, custom CSS and its reset, font and print size. |
+| **Appearance** | Theme, themes folder, print profile, custom CSS and its reset, font, print size and the layout of the settings page. |
 | **Advanced** | Date locale. |
 
 **Color themes.** Under *Appearance*, **Theme** can take the text colors and the text font from an installed Obsidian theme, the active one, or a `.css` file in your **Themes folder**; the default is the letter style itself. A note overrides it with the property `letter-theme` (or `theme`). The **Print profile** prepares the colors for paper (default: *Print in color, saving ink*; also *Print in black and white* or *Like on screen*). Only the active Obsidian theme is read completely, in its current light or dark mode; other themes and theme files give only the values written literally in them. The vector PDF takes the colors, not the font.
 
 Two settings decide where your PDF ends up and what it is called:
 
-- **Output destination** — where the exported PDF is written: **next to the note**, into **Obsidian's attachment folder**, into a **folder of your choice**, or not saved in the vault and **shared or opened in another app**. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
+- **Output destination** — where the exported PDF is written: **Beside the note**, **Attachment folder** (the one from Obsidian's settings), **Custom folder**, or **Share / open in another app**, which does not save it to a visible folder of your vault. An existing file is never overwritten; the next free number is appended instead (`Name 2.pdf`). Applies to both PDF exports, not to the print dialog.
 - **Filename template** — the name of the exported PDF, and the one the print dialog proposes. Placeholders `{note}` `{date}` `{date_long}` `{recipient}` `{subject}` `{reference}` (the former German names such as `{datum}` still work); anything else in the field is kept literally. `{date}` yields **YYYY-MM-DD** so letters sort chronologically in a file manager, `{date_long}` prints the date as it appears in the letter.
 
 Existing installations keep their previous behaviour (*Share / open in another app*, `{note}`); only fresh installations start with the new defaults. Full reference: [docs/reference/settings.md](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/reference/settings.md).
@@ -194,14 +194,14 @@ npm install
 npm run build     # typecheck + esbuild → main.js
 npm test          # vitest
 npm run gate      # typecheck (src, tests, scripts) + test + check:pure + lint + build
-npm run deploy    # build, then copy manifest.json main.js styles.css versions.json → $OBSIDIAN_PLUGIN_DIR
+npm run deploy    # build, then copy main.js manifest.json styles.css → $OBSIDIAN_PLUGIN_DIR
 ```
 
 See [`docs/internal/architecture.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/internal/architecture.md) for the full architecture notes and [`docs/internal/decisions.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/docs/internal/decisions.md) for the reasons behind them; the remaining deliberate deviations from the workspace `ts-node · obsidian-plugin` profile are listed in `AGENTS.md`.
 
 ## Privacy & security
 
-Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for an `http` or `https` image that your letter's body contains (loaded when you preview, print or export the letter; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. The only `btoa()` call embeds your configured logo as an inline `data:` URL. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
+Letterhead runs on your device: no telemetry, no tracking, no servers of its own. It makes a network request only for web content that your letter's body itself contains, such as an `http` or `https` image or an embedded web page or video (loaded when you preview, print or export the letter; a logo is read from your vault and never fetched). The source is TypeScript in `src/`, readable and auditable; `main.js` itself is build output, not a committed file. Base64 encoding (`bytesToBase64`) embeds your logo and, in the desktop export, the letter's images as inline `data:` URLs. GitHub releases built by the release workflow carry a Sigstore/SLSA build-provenance attestation, made fresh from the tagged source by GitHub Actions — confirm the `main.js` you run came from this source with `gh attestation verify main.js --repo johannes-kaindl/obsidian-letterhead`. 1.6.5 and 1.6.6 were not built that way and have no attestation; they ship `checksums.sha256` instead; [`SECURITY.md`](https://github.com/johannes-kaindl/obsidian-letterhead/blob/main/SECURITY.md) explains what each channel proves, how to verify a build yourself in the meantime, and how to report a vulnerability.
 
 ## License
 

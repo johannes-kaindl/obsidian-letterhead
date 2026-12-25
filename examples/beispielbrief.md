@@ -7,7 +7,7 @@ enclosures:
   - AGB
 # Optional: Stil + Infozeile pro Brief (a/b/c oder sachlich | klassisch | technisch / full | nurdatum)
 # style: b
-# info line: "nurdatum"
+# infozeile: nurdatum
 # Freie Infoblock-Zeilen
 info:
   Kundennummer: K-2026-114

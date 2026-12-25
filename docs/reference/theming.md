@@ -8,7 +8,7 @@ summary: "The entire look runs on CSS custom properties (\"design tokens\")."
 
 > 🇬🇧 English · [🇩🇪 Deutsch](theming.de.md)
 
-The entire look runs on **CSS custom properties** ("design tokens"). The **style** chosen in the settings (matter-of-fact / classic / technical) sets the token defaults; your optional **Custom CSS** field is loaded *afterwards* and wins. So you simply override the tokens you want to change — though for most adjustments the style selection alone is enough.
+The entire look runs on **CSS custom properties** ("design tokens"). The **style** chosen in the settings (Neutral / Classic / Technical) sets the token defaults; your optional **Custom CSS** field is loaded *afterwards* and wins. So you simply override the tokens you want to change — though for most adjustments the style selection alone is enough.
 
 Quick start: The **Custom CSS** field (Settings → Appearance) is pre-filled with a fully commented-out preset — uncomment a line, adjust the value, done. **Reset preset** restores the initial state (identical to [`presets/letterhead-theme.css`](../../presets/letterhead-theme.css)) after a confirmation; your previous CSS is saved to `custom-css-backup.css` in the plugin folder first.
 
@@ -16,7 +16,7 @@ Quick start: The **Custom CSS** field (Settings → Appearance) is pre-filled wi
 
 ## Tokens — safe to adjust
 
-Defaults per style in brackets: matter-of-fact / classic / technical.
+Defaults per style: Neutral / Classic / Technical.
 
 | Token | Default | Effect |
 |-------|---------|--------|
@@ -49,7 +49,7 @@ The margins are the tokens `--bk-print-margin-top` (page 1), `--bk-print-margin-
 | `--bk-page-width` / `--bk-page-height` | `210mm` / `297mm` | — |
 | `--bk-margin-left` / `--bk-margin-right` | `25mm` / `20mm` | — |
 | `--bk-print-margin-top` / `--bk-print-margin-top-follow` / `--bk-print-margin-bottom` | `10mm` (page 1) / `25mm` (continuation pages) / `20mm` | — |
-| `--bk-print-offset` | `0mm` (setting **Print offset top**) | — |
+| `--bk-print-offset` | `0mm` (setting **Print offset top (mm)**) | — |
 | `--bk-din-head-top` | `14mm` (+ offset) | `12mm` |
 | `--bk-din-address-top` | `45mm` (+ offset) | `27mm` |
 | `--bk-din-address-left` | `25mm` | — |

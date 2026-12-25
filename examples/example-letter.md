@@ -16,7 +16,7 @@ our_ref: MM
 language: en
 # Optional: style + info line per letter (a/b/c or sachlich | klassisch | technisch / full | nurdatum)
 # style: b
-# info line: "nurdatum"
+# layout: nurdatum
 # Free-form info-block rows
 info:
   Customer number: K-2026-114

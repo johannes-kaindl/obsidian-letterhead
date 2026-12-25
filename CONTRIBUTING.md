@@ -16,8 +16,8 @@ Danke fürs Mitwirken! Dieses Repo folgt der Workspace-Leitkonvention (`../_docs
 - Primär-Remote ist Forgejo (`origin`); GitHub nur Mirror (Obsidian-Verzeichnis/BRAT).
 
 ## Qualität vor dem Commit
-- `npm run check` (node --check) muss sauber sein.
-- `main.js` bleibt lesbares Vanilla-JS (kein Bundle/Minify committen).
+- `npm run gate` (Typecheck, Tests, `check:pure`, Lint, Build) muss sauber sein.
+- Quelle ist das TypeScript in `src/`; `main.js` ist Build-Output und wird nicht committet.
 - Wo vorhanden: pre-commit-Hooks nicht mit `--no-verify` umgehen.
 
 ## Lizenz der Beiträge (CORE-META-07/08)

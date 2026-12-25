@@ -8,6 +8,14 @@ summary: "Each entry starts with what you see — the wording is the plugin's ow
 
 Each entry starts with what you see — the wording is the plugin's own English text — then the cause and what to do. If yours is not here, see [Getting help](#getting-help).
 
+## Letterhead has not started
+
+> Letterhead has not started, because its settings file cannot be read (.obsidian/plugins/letterhead/data.json). This way the file stays as it is. Restore it from a backup or from the version history of Obsidian Sync, and Letterhead starts by itself. Or start over: the damaged file is kept under another name, and your synced devices get the new settings too. The command “Letterhead: Check settings file” shows this notice again.
+
+**Cause:** the file with your settings is damaged, only partly synced, or locked by another program. Until it can be read, the envelope icon, the settings tab and all letter commands are missing, also on the command line, which answers `Error: Command … not found`.
+
+**Fix:** put a readable `data.json` back, from a backup or from the version history of Obsidian Sync. Letterhead then starts by itself with your settings, also when another program had only locked the file and releases it. Or click **Start over with default settings** in the notice: Letterhead starts with the defaults, you fill in the sender profile again, and the damaged file stays in the plugin folder as `data-unreadable-….json`. That file can contain your sender profile, so delete it when you no longer need it. If you closed the notice, run the command **Check settings file**.
+
 ## Open a Markdown note first
 
 > Letterhead: Open a Markdown note first.
@@ -33,6 +41,18 @@ recipient:
 ```
 
 The command **Insert letter frontmatter into note** scaffolds the main fields. All fields: [frontmatter reference](reference/frontmatter.md).
+
+## Could not update the frontmatter
+
+> Letterhead: Could not update the frontmatter. “Offer” is not saved as UTF-8; nothing was written, because its special characters would be lost. Save the file as UTF-8 in another editor.
+
+**Cause:** **Insert letter frontmatter into note** could not write the letter fields into the note. The second part of the message gives the reason, here a file that is stored in another encoding, for example Latin-1.
+
+**Fix:** follow the reason in the message, then run the command again:
+
+- *is not saved as UTF-8*: open the file in a text editor and save it as UTF-8.
+- *The properties of “…” cannot be read*: repair the block between the first two `---` lines, it has to be valid YAML with one `name: value` per property.
+- *The change to “…” was not saved*: check the note, the free disk space and whether the file is write-protected.
 
 ## Something in the letter is wider than the page
 
@@ -62,9 +82,17 @@ The command **Insert letter frontmatter into note** scaffolds the main fields. A
 
 > Letterhead: Could not hand the file to the system.
 
-**Cause:** the vector PDF was built, but writing it or opening the share sheet failed. Details are in the developer console (Ctrl+Shift+I, or Cmd+Option+I on macOS).
+**Cause:** the PDF was built, but writing it or opening the share sheet failed. Details are in the developer console (Ctrl+Shift+I, or Cmd+Option+I on macOS).
 
 **Fix:** under **Settings → Letterhead → Storage** try a different **Output destination** — a folder instead of *Share / open in another app*, or the other way round — and export again. If the console shows an error, [open an issue](#getting-help) with it.
+
+## The settings could not be saved
+
+> Letterhead: The settings could not be saved (.obsidian/plugins/letterhead/data.json). Your latest change is lost when Obsidian closes. Check the free disk space and whether the file is write-protected.
+
+**Cause:** Obsidian could not write the settings file, for example because the disk is full or the file is write-protected. The change applies until you close Obsidian.
+
+**Fix:** free some disk space or remove the write protection, then change any setting of Letterhead. Every change saves all settings, the lost one included.
 
 ## The logo does not show
 
