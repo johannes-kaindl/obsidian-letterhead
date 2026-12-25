@@ -1,4 +1,4 @@
-// vendored from code-kit@0.146.0, src/ts/web/collect-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.1, src/ts/web/collect-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Collect the CSS of a live document into one string that a separate document can carry.
  *
  *  Origin: written for `obsidian-paperize` (desktop PDF export, plan 2026-11-08, Task 1): the

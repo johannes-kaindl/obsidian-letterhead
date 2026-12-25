@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/pure/html-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/pure/html-scan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** A small HTML tokenizer for checks and rewrites that must see the text as written: tags with the positions of their attribute
  *  values, comments, the raw text of `<script>`, `<style>` and the like. It repairs nothing (a `DOMParser` would, and then nobody
  *  sees what is broken) and it is no sanitiser. Linear. Pure. */

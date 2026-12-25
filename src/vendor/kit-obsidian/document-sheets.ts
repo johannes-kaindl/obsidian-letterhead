@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/document-sheets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/document-sheets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Stylesheet des Plugins in jedem offenen Fenster, ohne `<style>`-Element und ohne eine Datei anzufassen (Constructable Stylesheets, Muster `folder-hide`). Für Farben, die nur am Bildschirm gelten sollen:
  *  Obsidians PDF-Export kopiert `<style>`-Elemente in sein Druckdokument, dieses Stylesheet nicht. Ohne Constructable Stylesheets geschieht nichts.
  *

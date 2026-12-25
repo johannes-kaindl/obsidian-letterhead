@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/pure/pdf/dom-to-ir.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Block, Inline, ListItem, Cell, Align } from './ir';
 import type { ExtractedCode } from './code-blocks';
 
@@ -40,7 +40,8 @@ const isDecorative = (el: Element): boolean =>
 // than a change of `math`, so a consumer without it keeps the plain `[Formel]` it had. A formula
 // without `data-latex` (the old SVG form) falls back to `math`.
 export interface PdfPlaceholders { math?: string; mathSource?: string; graphic?: string; image?: string; imageFailed?: string }
-type ResolvedPlaceholders = { math: string; mathSource?: string; graphic: string; image: string; imageFailed: string };
+// `codeText`: the code a placeholder paragraph stands for (see `codeFor`), null for any other text.
+type ResolvedPlaceholders = { math: string; mathSource?: string; graphic: string; image: string; imageFailed: string; codeText?: (text: string) => string | null };
 const DEFAULT_PLACEHOLDERS: ResolvedPlaceholders = { math: '[Formel]', graphic: '[Grafik]', image: 'Bild', imageFailed: '[Bild konnte nicht eingebettet werden]' };
 const resolvePlaceholders = (ph?: PdfPlaceholders): ResolvedPlaceholders => ({
   math: ph?.math ?? DEFAULT_PLACEHOLDERS.math,
@@ -148,6 +149,9 @@ function runsFrom(node: Node, ctx: { bold: boolean; italic: boolean; code: boole
       }
       if (nm === 'UL' || nm === 'OL') continue; // nested lists are handled as separate child blocks
       if (nm === 'INPUT') continue; // the task checkbox is surfaced via taskMarker, not as a run
+      // A placeholder where only text is taken over (a quote inside a list item): the code as text, never the placeholder's name.
+      const code = nm === 'P' ? ph.codeText?.((c.textContent || '').trim()) : null;
+      if (code != null) { acc.push({ text: ` ${code} `, code: true, ...decoration(ctx) }); continue; }
       if (isCallout(c as Element)) continue; // a callout inside a list item is a block of its own (parseList), not a run of the item's text
       const gph = graphicPlaceholder(c as Element, ph);
       if (gph) { acc.push({ text: gph, ...decoration(ctx) }); if (stats) stats.graphics++; continue; }
@@ -224,7 +228,7 @@ export function domToIrSync(
   const marker = opts?.pageBreakMarker;
   const codes = opts?.codes;
   const resolvePlaceholder = opts?.resolvePlaceholder;
-  const placeholders = resolvePlaceholders(opts?.placeholders);
+  const placeholders: ResolvedPlaceholders = { ...resolvePlaceholders(opts?.placeholders), codeText: (txt) => codeFor(txt)?.text ?? null };
 
   // A placeholder paragraph stands for a fenced block that was pulled out of the Markdown
   // before rendering (see extractCodeBlocks) — Obsidian post-processors from other plugins
@@ -233,6 +237,26 @@ export function domToIrSync(
     if (!codes || !codes.length || !resolvePlaceholder) return null;
     const i = resolvePlaceholder(txt);
     return i === null ? null : (codes[i] ?? null);
+  };
+
+  // The code block this element is: a `<pre>`, or the placeholder paragraph of a block taken out before rendering.
+  const codeBlockOf = (el: Element): Block | null => {
+    const nm = nameOf(el);
+    if (nm === 'P') { const code = codeFor((el.textContent || '').trim()); return code ? { type: 'code', lang: code.lang, text: code.text } : null; }
+    if (nm !== 'PRE') return null;
+    const lm = /language-(\S+)/.exec(el.querySelector('code')?.getAttribute('class') || '');
+    return { type: 'code', lang: lm ? lm[1] : undefined, text: textWithCode(el) };
+  };
+
+  // The text of an element of which only the text is taken over, with the code in place of its placeholders.
+  const textWithCode = (el: Element): string => {
+    if (!codes || !codes.length) return el.textContent || '';
+    const copy = el.cloneNode(true) as Element;
+    for (const p of Array.from(copy.querySelectorAll('p'))) {
+      const code = codeFor((p.textContent || '').trim());
+      if (code) p.textContent = `\n${code.text}\n`;
+    }
+    return copy.textContent || '';
   };
 
   // Callout → IR block. Title: the formatted runs of `.callout-title-inner` (Obsidian writes the type name there when the note gives no title; the fallback below covers a DOM without it).
@@ -262,16 +286,46 @@ export function domToIrSync(
       // order of imageEls must match the depth-first order resolveImages walks the blocks in.
       // Until 0.41.x an image here only raised unsupportedCount and was lost (paperize-w8).
       const childBlocks: Block[] = [];
-      for (const img of ownImages(li, listEl)) {
-        childBlocks.push(imageBlock(img));
-        imageEls.push(img);
+      const images = ownImages(li, listEl);
+      let inl: Inline[] = [];
+      if (Array.from(li.children).some((c) => codeBlockOf(c))) {
+        // A code block is a block of its own: the text before the first one stays the text of the item, what follows comes below it in the order of the note.
+        let pending: Node[] = [];
+        let first = true;
+        const flush = (): void => {
+          const runs = inlinesOf({ childNodes: pending } as unknown as Element, placeholders, gstats);
+          if (first) inl = runs;
+          else if (runs.some((r) => r.text.trim())) childBlocks.push({ type: 'paragraph', inlines: runs });
+          for (const img of images) {
+            if (!pending.some((n) => n === img || (isElem(n) && (n as Element).contains(img)))) continue;
+            childBlocks.push(imageBlock(img));
+            imageEls.push(img);
+          }
+          first = false;
+          pending = [];
+        };
+        for (const c of Array.from(li.childNodes)) {
+          const sub = isElem(c) ? (c as Element) : null;
+          const code = sub && codeBlockOf(sub);
+          const nm = sub ? nameOf(sub) : '';
+          if (sub && (code || nm === 'UL' || nm === 'OL' || isCallout(sub))) {
+            flush();
+            childBlocks.push(code || (isCallout(sub) ? parseCallout(sub) : { type: 'list', ordered: nm === 'OL', items: parseList(sub) }));
+          } else pending.push(c);
+        }
+        flush();
+      } else {
+        for (const img of images) {
+          childBlocks.push(imageBlock(img));
+          imageEls.push(img);
+        }
+        for (const sub of Array.from(li.children)) {
+          const nm = nameOf(sub);
+          if (nm === 'UL' || nm === 'OL') childBlocks.push({ type: 'list', ordered: nm === 'OL', items: parseList(sub) });
+          else if (isCallout(sub)) childBlocks.push(parseCallout(sub));
+        }
+        inl = inlinesOf(li, placeholders, gstats);
       }
-      for (const sub of Array.from(li.children)) {
-        const nm = nameOf(sub);
-        if (nm === 'UL' || nm === 'OL') childBlocks.push({ type: 'list', ordered: nm === 'OL', items: parseList(sub) });
-        else if (isCallout(sub)) childBlocks.push(parseCallout(sub));
-      }
-      const inl = inlinesOf(li, placeholders, gstats);
       const mark = taskMarker(li);
       if (mark) {
         if (inl[0]) inl[0].text = inl[0].text.replace(/^\s+/, '');
@@ -343,12 +397,12 @@ export function domToIrSync(
       // merely happens to be called "icon-legend" from swallowing its own content.
       if (isDecorative(el) && !(el.textContent || '').trim()) continue;
       const nm = nameOf(el);
+      const code = codeBlockOf(el);
       if (/^H[1-6]$/.test(nm)) blocks.push({ type: 'heading', level: Number(nm[1]) as 1, inlines: inlinesOf(el, placeholders, gstats) });
       else if (nm === 'P') {
         const txt = (el.textContent || '').trim();
         if (marker && txt === marker) { blocks.push({ type: 'pagebreak' }); continue; }
-        const code = codeFor(txt);
-        if (code) { blocks.push({ type: 'code', lang: code.lang, text: code.text }); continue; }
+        if (code) { blocks.push(code); continue; }
         if (el.querySelector('.markdown-embed')) { splitAroundEmbeds(el); continue; }
         const inl = inlinesOf(el, placeholders, gstats);
         if (inl.length) blocks.push({ type: 'paragraph', inlines: inl });
@@ -356,7 +410,7 @@ export function domToIrSync(
       }
       else if (nm === 'UL' || nm === 'OL') blocks.push({ type: 'list', ordered: nm === 'OL', items: parseList(el) });
       else if (nm === 'BLOCKQUOTE') { const inner: Block[] = []; const sub = domToIrSync(el as HTMLElement, opts); inner.push(...sub.blocks); imageEls.push(...sub.imageEls); unsupportedCount += sub.unsupportedCount; blocks.push({ type: 'blockquote', blocks: inner }); }
-      else if (nm === 'PRE') { const code = el.querySelector('code'); const langCls = code ? (code.getAttribute('class') || '') : ''; const lm = /language-(\S+)/.exec(langCls); blocks.push({ type: 'code', lang: lm ? lm[1] : undefined, text: (el.textContent || '') }); }
+      else if (code) blocks.push(code);
       else if (nm === 'TABLE') blocks.push(parseTable(el));
       else if (nm === 'IMG') { blocks.push(imageBlock(el)); imageEls.push(el as HTMLImageElement); }
       else if (nm === 'HR') blocks.push({ type: 'hr' });
@@ -370,7 +424,7 @@ export function domToIrSync(
       else {
         const ph = graphicPlaceholder(el, placeholders);
         if (ph) { blocks.push({ type: 'unsupported', text: ph }); unsupportedCount++; continue; }
-        const t = (el.textContent || '').trim();
+        const t = textWithCode(el).trim();
         if (t) { blocks.push({ type: 'unsupported', text: t }); unsupportedCount++; }
       }
     }

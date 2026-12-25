@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/note-pdf-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/note-pdf-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, Verdrahtung mit Obsidian (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/obsidian/export-desktop.ts` und `main.ts` `renderVector`, `decodeImage`).
 //
 // Zwei Wege, ein Ergebnis in Bytes; Ablauf, Ausgabeziel, Fortschritt und Texte gehören dem Verbraucher:
@@ -26,18 +26,19 @@ import { buildPrintDocument, supportsPageMarginBoxes } from "../kit/print-docume
 import { PRINT_PAGE_CLASS } from "../kit/print-css";
 import { imageMime, imageSourceKind } from "../kit/image-source";
 import { domToIrSync, resolveImages, type PdfPlaceholders } from "../kit/pdf/dom-to-ir";
-import { extractCodeBlocks, parseCodePlaceholder } from "../kit/pdf/code-blocks";
+import { codeLinesToLeave, drawWithCode, extractCodeBlocks, parseCodePlaceholder, settlePlaceholders, type Drawn } from "../kit/pdf/code-blocks";
 import { imageToJpeg } from "../kit/pdf/image";
 import { renderPdf } from "../kit/pdf";
 import { countDroppedChars } from "../kit/pdf/dropped-chars";
 import type { Block } from "../kit/pdf/ir";
 import {
-  NOTE_PDF_BREAK_CLASS, buildMetadataEntries, desktopExtraCss, leadingH1, printBackgroundFor, profileBodyClass, renderWidthPx, settingsToLayoutOptions,
+  NOTE_PDF_BREAK_CLASS, buildMetadataEntries, desktopExtraCss, diagramPagePx, leadingH1, printBackgroundFor, profileBodyClass, renderWidthPx, settingsToLayoutOptions,
   type DesktopPageSettings, type DesktopProfile, type DesktopThemeLayer, type NotePdfSettings, type PageColors,
 } from "../kit/pdf/note-export-core";
 import type { LayoutOptions } from "../kit/pdf/options";
 import { realClock } from "./clock";
 import { inlineImages } from "./inline-images";
+import { fitDiagramsToPages } from "./print-diagrams";
 import { loadExternalLinkIcon } from "./external-link-icon";
 import { resolveLinkTarget } from "./resolve-link";
 import { renderMermaidSvg } from "./mermaid-svg";
@@ -196,6 +197,7 @@ export async function renderDesktopNotePdf(input: DesktopNotePdfInput): Promise<
       await checkpoint();
       addTitleAndMetadata(host, input);
       markPageBreaks(host, settings.pageBreakMarker);
+      for (const n of fitDiagramsToPages(host, diagramPagePx(page)).unreadable) warn(`note-pdf-export: a diagram would need ${String(n)} pieces to be readable on paper; it is printed as drawn`);
       // Der Gast hat kein app://-Origin: Bilder gehen als data:-URL hinein (Kit-Baustein `inlineImages`, 15 s je Bild), was scheitert, bleibt stehen.
       const images = await inlineImages(host, { timeoutMs: NOTE_PDF_IMAGE_TIMEOUT_MS, onFail: (src, e) => { warn(`note-pdf-export: image not inlined ${src}`, e); } });
       if (images.failed.length > 0) input.onMissingImages?.(images.failed.length);
@@ -316,49 +318,71 @@ export async function drawNoteMermaid(blocks: Block[], checkpoint: NotePdfCheckp
   return out;
 }
 
+export interface NoteBlocksInput {
+  app: App;
+  markdown: string;
+  sourcePath: string;
+  /** Anfang der Platzhalter-Wörter, nur Buchstaben; ein Wort, das in keiner Notiz steht. */
+  prefix: string;
+  timeoutMs: number;
+  decode: (src: string) => Promise<{ data: Uint8Array; wPx: number; hPx: number } | null>;
+  pageBreakMarker?: string;
+  placeholders?: PdfPlaceholders;
+  checkpoint?: NotePdfCheckpoint;
+  /** Bekommt den Befund, wenn das Zeichnen nicht fertig wurde. */
+  warn?: NotePdfWarn;
+}
+
+/** Markdown → abgehängter DOM mit Obsidians eigenem Parser → Blöcke der PDF-Engine, die Bilder geladen. `unsupported` zählt die Elemente, die als Platzhalter dastehen. */
+export async function drawNoteBlocks(input: NoteBlocksInput): Promise<{ blocks: Block[]; unsupported: number }> {
+  const { app, markdown: body, sourcePath, prefix, placeholders } = input;
+  const checkpoint = input.checkpoint ?? ((): Promise<void> => Promise.resolve());
+  return drawWithCode(async (leave, last): Promise<Drawn<{ blocks: Block[]; unsupported: number }>> => {
+    const holder = createDiv();
+    const comp = new Component();
+    try {
+      // Fenced Code VOR dem Rendern herausziehen: `MarkdownRenderer` ruft jeden Nachbearbeiter, auch den anderer Plugins; ein Codeblock-Prozessor (etwa json_viewer auf ```json) ersetzt das `<pre>` durch sein eigenes DOM,
+      // und der Code wäre daraus nicht wiederzugewinnen. Der letzte Versuch nimmt nichts heraus: lieber ein Block, den ein anderes Plugin gezeichnet hat, als fehlender Text.
+      const { markdown, codes, spans } = last ? { markdown: body, codes: [], spans: [] } : extractCodeBlocks(body, prefix, leave);
+      // `render()` kehrt erst zurück, wenn jede Einbettung fertig ist: ein Remote-Bild auf einem Host, der nie antwortet, hielte den Export ewig. Nach der Frist gilt der bisherige DOM; das noch ladende `<img>` fällt
+      // durch in `decode` (eigene Frist → Platzhalter).
+      const rendered = await withTimeout(MarkdownRenderer.render(app, markdown, holder, sourcePath, comp), input.timeoutMs, realClock);
+      if (rendered.timedOut) {
+        // Derselbe Befund wie auf dem Desktop-Weg (`withRenderedNote`), damit der Verbraucher beide gleich behandelt.
+        const finding: RenderNoteFinding = { kind: "render-timeout", ms: input.timeoutMs };
+        input.warn?.(`note-pdf-export: ${String(describeFinding(finding))}`, finding);
+      } else if (codes.length > 0) {
+        // Ein unfertiger Baum sagt nichts über einen fehlenden Platzhalter.
+        const missing = codeLinesToLeave(spans, settlePlaceholders(holder, prefix));
+        if (missing.length > 0) return { leave: missing };
+      }
+      await checkpoint();
+      const extracted = domToIrSync(holder, { pageBreakMarker: input.pageBreakMarker, codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, prefix), placeholders });
+      const resolved = await resolveImages(extracted.blocks, extracted.imageEls, input.decode, placeholders);
+      return { done: { blocks: resolved.blocks, unsupported: extracted.unsupportedCount + resolved.unsupportedAdded } };
+    } finally {
+      comp.unload();
+    }
+  });
+}
+
 /** Der Vektor-Weg (Core-14-Engine): iPhone, iPad und Rückfall am Desktop. `unsupported` zählt die Elemente, die als Platzhalter im PDF stehen, `droppedChars` die Zeichen, die der Standardschrift fehlen und nirgends im PDF stehen. */
 export async function renderVectorNotePdf(input: VectorNotePdfInput): Promise<{ bytes: Uint8Array; unsupported: number; droppedChars: number }> {
   const { app, file, body, title, settings, dateStr, checkpoint, placeholders } = input;
   const warn = input.warn ?? consoleWarn;
-  // Markdown → abgehängter DOM mit Obsidians eigenem Parser.
-  const holder = createDiv();
-  const comp = new Component();
-  let unsupportedCount: number;
-  let resolved: Awaited<ReturnType<typeof resolveImages>>;
-  try {
-    // Fenced Code VOR dem Rendern herausziehen: `MarkdownRenderer` ruft jeden Nachbearbeiter, auch den anderer Plugins; ein Codeblock-Prozessor (etwa json_viewer auf ```json) ersetzt das `<pre>` durch sein eigenes DOM,
-    // und der Code wäre daraus nicht wiederzugewinnen.
-    const { markdown, codes } = extractCodeBlocks(body, CODE_PREFIX);
-    // `render()` kehrt erst zurück, wenn jede Einbettung fertig ist: ein Remote-Bild auf einem Host, der nie antwortet, hielte den Export ewig. Nach der Frist gilt der bisherige DOM; das noch ladende `<img>` fällt
-    // durch in `decodeNoteImage` (eigene Frist → Platzhalter).
-    const rendered = await withTimeout(MarkdownRenderer.render(app, markdown, holder, file.path, comp), NOTE_PDF_RENDER_TIMEOUT_MS, realClock);
-    if (rendered.timedOut) {
-      // Derselbe Befund wie auf dem Desktop-Weg (`withRenderedNote`), damit der Verbraucher beide gleich behandelt.
-      const finding: RenderNoteFinding = { kind: "render-timeout", ms: NOTE_PDF_RENDER_TIMEOUT_MS };
-      warn(`note-pdf-export: ${String(describeFinding(finding))}`, finding);
-    }
-    await checkpoint();
-    const extracted = domToIrSync(holder, {
-      pageBreakMarker: settings.pageBreakMarker,
-      codes,
-      resolvePlaceholder: (t) => parseCodePlaceholder(t, CODE_PREFIX),
-      placeholders,
-    });
-    unsupportedCount = extracted.unsupportedCount;
-    resolved = await resolveImages(extracted.blocks, extracted.imageEls, (src) => decodeNoteImage(app, src, file, warn), placeholders);
-  } finally {
-    comp.unload();
-  }
+  const { blocks: drawn, unsupported: totalUnsupported } = await drawNoteBlocks({
+    app, markdown: body, sourcePath: file.path, prefix: CODE_PREFIX, timeoutMs: NOTE_PDF_RENDER_TIMEOUT_MS, pageBreakMarker: settings.pageBreakMarker, placeholders, checkpoint, warn,
+    decode: (src) => decodeNoteImage(app, src, file, warn),
+  });
 
   await checkpoint();
-  const totalUnsupported = unsupportedCount + resolved.unsupportedAdded;
   // Trägt die Notiz ihren Titel schon als eigene H1, wird er oben NICHT noch einmal gedruckt.
   const options = settingsToLayoutOptions(settings, title, dateStr, leadingH1(body) !== null);
   if (input.theme?.colors) options.colors = { ...options.colors, ...input.theme.colors };
   if (input.theme?.calloutColors) options.callout = { colors: input.theme.calloutColors };
 
   // Frontmatter als saubere Metadaten-Liste oben (nach dem Titel).
-  const blocks: Block[] = await drawNoteMermaid(resolved.blocks, checkpoint, warn);
+  const blocks: Block[] = await drawNoteMermaid(drawn, checkpoint, warn);
   if (settings.showFrontmatter) {
     const entries = buildMetadataEntries(app.metadataCache.getFileCache(file)?.frontmatter);
     if (entries.length) blocks.unshift({ type: "metadata", entries });

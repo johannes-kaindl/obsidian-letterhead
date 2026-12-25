@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -21,14 +21,12 @@
  *  surfaces as a Notice.
  * ------------------------------------------------------------------ */
 
-import { Notice, Component, MarkdownRenderer, Platform, getFrontMatterInfo, normalizePath, parseYaml, type App, type Plugin, type TFile } from 'obsidian';
+import { Notice, Platform, getFrontMatterInfo, normalizePath, parseYaml, type App, type Plugin, type TFile } from 'obsidian';
 
 import { layoutHead } from '../core/head-layout';
-import { drawNoteMermaid } from '../../../kit-obsidian/note-pdf-export';
+import { drawNoteBlocks, drawNoteMermaid } from '../../../kit-obsidian/note-pdf-export';
 import { countDroppedChars } from '../../../kit/pdf/dropped-chars';
 import { layoutBody } from '../core/body-ir';
-import { domToIrSync, resolveImages } from '../../../kit/pdf/dom-to-ir';
-import { extractCodeBlocks, parseCodePlaceholder } from '../../../kit/pdf/code-blocks';
 import { imageToJpeg } from '../../../kit/pdf/image';
 import { bytesToBase64, mimeForExtension } from '../../../kit/data-url';
 import { localDate } from '../../../kit/local-stamp';
@@ -40,12 +38,10 @@ import { ALIASES, letterFmIndex, parseAbsenderLines, toLines, normStil, normInfo
 import { getField } from '../../../kit/frontmatter-field';
 import { splitFrontmatter } from '../../../kit/frontmatter';
 import { withRenderedNote, RENDER_NOTE_TIMEOUT_MS, type RenderNoteFinding } from '../../../kit-obsidian/render-note';
-import { realClock } from '../../../kit-obsidian/clock';
-import { withTimeout } from '../../../kit/timeout';
 
 import { PdfWriter, type PdfPage } from '../../../kit/pdf/writer';
 import { mmToPt, yTopMmToPt, pageSizePt } from '../../../kit/pdf/geometry';
-import type { Block, DrawOp } from '../../../kit/pdf';
+import type { DrawOp } from '../../../kit/pdf';
 
 import { buildLetterHtml, buildCss, buildChromiumDoc, buildStandaloneDoc, doPrint, fitLetter, LetterheadPreviewModal, PRESET_STYLESHEET } from './html-engine';
 import { readLetterTheme } from './theme';
@@ -56,6 +52,7 @@ import { renderPdfBytes } from './pdf-route';
 import { isDesktopPrintAvailable, printHtmlToPdf } from '../../../kit-obsidian/print-to-pdf';
 import { inlineImages } from '../../../kit-obsidian/inline-images';
 import { resolveLinkTarget } from '../../../kit-obsidian/resolve-link';
+import { editFrontmatter } from '../../../kit-obsidian/edit-frontmatter';
 import { modeOfDestination, planPdfPath, writePdf, type OutputMode, type WritePdfOptions, type WritePdfResult } from './output';
 import { readOutputTarget, type OutputTarget } from '../../../kit-obsidian/output-destination-setting';
 import { peekAttachmentPath } from '../../../kit-obsidian/attachment-path';
@@ -189,15 +186,15 @@ export class LetterheadApp {
       new Notice(t('notice_fm_added'));
     } catch (e) {
       console.error('Letterhead: frontmatter insert failed', e);
-      new Notice(t('notice_fm_failed'));
+      new Notice(t('notice_fm_failed', errorMessage(e)));
     }
   }
 
-  /** Adds the letter fields the note lacks and names them. */
+  /** Adds the letter fields the note lacks and names them. Goes through the open editor (`editFrontmatter`); throws, naming the note, when the change is not on the disk. */
   async addLetterFields(file: TFile): Promise<string[]> {
     const today = localDate(new Date());
     let added: string[] = [];
-    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+    await editFrontmatter(this.app, file, (fm) => {
       const missing = missingLetterFields(fm, this.settings, today);
       for (const [key, value] of missing) fm[key] = value;
       added = missing.map(([key]) => key);
@@ -535,12 +532,6 @@ export class LetterheadApp {
     }
 
     // 4. Body: Markdown → detached DOM → IR → resolved images.
-    // Pull fenced code out of the Markdown BEFORE rendering. MarkdownRenderer runs every
-    // registered post-processor, including other plugins' — a code-block processor (e.g.
-    // json-editor on ```json) replaces the <pre> with its own widget DOM, and the original
-    // code would be unrecoverable from it. The HTML/print path (renderMarkdownToHtml) is
-    // unaffected and must keep the widget: a browser renders it correctly.
-    const { markdown, codes } = extractCodeBlocks(model.bodyMarkdown || '', 'LETTERHEADCODE');
     // Die Platzhalter fuer degradierte Formeln/Grafiken folgen der BRIEFsprache
     // (model.labels), nicht der Oberflaechensprache: sie werden gedruckt und stehen
     // neben "Anlagen"/"Enclosures". Vor Kit 0.30.0 waren sie in der puren Schicht
@@ -551,23 +542,14 @@ export class LetterheadApp {
       math: model.labels.phFormula, mathSource: model.labels.phFormulaSource, graphic: model.labels.phGraphic,
       image: model.labels.phImage, imageFailed: model.labels.phImageFailed,
     };
-    // Detached on purpose, as in the kit's own vector way (`note-pdf-export`): in a host in the document Obsidian draws
-    // Mermaid inside callouts and quotes, and the engine can only print `[graphic]` for a drawing, not the source text.
-    const holder = createDiv();
-    const comp = new Component();
-    let bodyBlocks: Block[];
-    let simplified: number;
-    try {
-      // `render` returns only when every embed is done: a remote image on a host that never answers must not hold the export.
-      await withTimeout(MarkdownRenderer.render(this.app, markdown, holder, model.sourcePath || '', comp), RENDER_NOTE_TIMEOUT_MS, realClock);
-      const ex = domToIrSync(holder, { codes, resolvePlaceholder: (t) => parseCodePlaceholder(t, 'LETTERHEADCODE'), placeholders });
-      const res = await resolveImages(ex.blocks, ex.imageEls, (src) => this.decodeImage(src, model.sourceFile), placeholders);
-      // Mermaid als Bild wie im Vektor-Weg des Kits; was nicht gelingt, bleibt Codekasten.
-      bodyBlocks = await drawNoteMermaid(res.blocks, () => Promise.resolve());
-      simplified = ex.unsupportedCount + res.unsupportedAdded;
-    } finally {
-      comp.unload();
-    }
+    // The kit draws the note as for its own vector way: fenced code never reaches the code-block processors of other plugins (json-editor on ```json replaces the <pre>), and it is drawn in a detached tree,
+    // because in a host in the document Obsidian draws Mermaid inside callouts and quotes, and the engine can only print `[graphic]` for a drawing. The HTML/print path (renderMarkdownToHtml) keeps such widgets.
+    const { blocks: drawn, unsupported: simplified } = await drawNoteBlocks({
+      app: this.app, markdown: model.bodyMarkdown || '', sourcePath: model.sourcePath || '', prefix: 'LETTERHEADCODE', timeoutMs: RENDER_NOTE_TIMEOUT_MS, placeholders,
+      decode: (src) => this.decodeImage(src, model.sourceFile),
+    });
+    // Mermaid als Bild wie im Vektor-Weg des Kits; was nicht gelingt, bleibt Codekasten.
+    const bodyBlocks = await drawNoteMermaid(drawn, () => Promise.resolve());
 
     // 5. Body pass — cursor hand-off starting at the head's content top.
     const body = layoutBody(model, settings, bodyBlocks, head.contentTopMm);

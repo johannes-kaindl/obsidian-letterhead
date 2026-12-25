@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/wide-tables.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/wide-tables.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Eine Tabelle, die über das Papier hinausragt, für den Druck schmaler machen: im Wort brechen nur die Zellen, die ihren Anteil am Platz sprengen, alle anderen behalten ihre Wörter.
  *
  *  Anlass (letterhead, 2026-12-25): Chromium verkleinert beim Druck die ganze Seite auf bis zu zwei Drittel, wenn etwas breiter ist als das Papier, und schneidet den

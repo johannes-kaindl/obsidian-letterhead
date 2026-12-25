@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.
@@ -13,7 +13,7 @@ const en = {
   cmd_insert_fm: 'Insert letter frontmatter into note',
   notice_open_note: 'Letterhead: Open a Markdown note first.',
   notice_fm_added: 'Letterhead: Frontmatter fields added.',
-  notice_fm_failed: 'Letterhead: Could not update the frontmatter.',
+  notice_fm_failed: 'Letterhead: Could not update the frontmatter. {0}',
   notice_logo_failed: 'Letterhead: Could not load the logo – ',
   notice_no_recipient: 'Letterhead: No recipient in the frontmatter (field "empfaenger").',
   notice_print_failed: 'Letterhead: Printing is not possible.',
@@ -130,7 +130,7 @@ const de: Record<keyof typeof en, string> = {
   cmd_insert_fm: 'Brief-Frontmatter in Notiz einfügen',
   notice_open_note: 'Letterhead: Bitte zuerst eine Markdown-Notiz öffnen.',
   notice_fm_added: 'Letterhead: Frontmatter-Felder ergänzt.',
-  notice_fm_failed: 'Letterhead: Frontmatter konnte nicht ergänzt werden.',
+  notice_fm_failed: 'Letterhead: Frontmatter konnte nicht ergänzt werden. {0}',
   notice_logo_failed: 'Letterhead: Logo konnte nicht geladen werden – ',
   notice_no_recipient: 'Letterhead: Kein Empfänger im Frontmatter (Feld „empfaenger").',
   notice_print_failed: 'Letterhead: Druck nicht möglich.',

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/pure/pdf/note-export-core.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notiz als PDF, reiner Teil (Welle 40, Umzugs-Pilot obsidian-paperize; gehoben aus obsidian-paperize@0.6.2 `src/core/desktop-print.ts`, `prepare.ts`, `frontmatter.ts`, `filename.ts`).
 //
 // Was hier steht, gilt für jeden Exporter, der eine Notiz als PDF druckt: die zwei Profile des Desktop-Wegs (Papier, wie in Obsidian), das CSS nach dem gesammelten Theme-CSS (Rücksetzung, Profil, Pfeilsymbol,
@@ -102,6 +102,7 @@ export interface DesktopPageSettings {
 export interface PageColors { background: string | null; muted: string | null }
 
 const PAGE_WIDTH_MM = { A4: 210, Letter: 215.9 } as const;
+const PAGE_HEIGHT_MM = { A4: 297, Letter: 279.4 } as const;
 
 /** Die Druckprofile erzwingen das helle Theme (Mermaid, Inline-Code), Bildschirm lässt die Klassen unberührt. */
 export function profileBodyClass(profile: DesktopProfile, bodyClass: string): string {
@@ -123,8 +124,32 @@ export function renderWidthPx(s: Pick<DesktopPageSettings, "pageSize" | "marginM
  *  (gemessen 2026-11-08: links zwei Pixelspalten bei 200 dpi, rechts eine). Zwei CSS-Pixel Luft rechts halten den Rahmen im Satzspiegel. */
 export const EDGE_GUARD_CSS = ".okit-print-page { padding-right: 2px; box-sizing: border-box; }";
 
-/** Obsidians Mermaid-Zeichner hängt Zoom-Knöpfe an das Diagramm; im Ausdruck haben sie nichts zu suchen. */
-const DIAGRAM_CONTROLS_CSS = ".pele-zoom { display: none !important; }";
+/** Der Satzspiegel, in den ein Diagramm-Ausschnitt samt Schnittkanten passen muss, in CSS-Pixeln: die Seite ohne Ränder, rechts die zwei Pixel aus {@link EDGE_GUARD_CSS}, dazu je zwei für die Kanten. Unten bleibt etwas Luft,
+ *  weil Chromium einen Block, der genau so hoch ist wie die Seite, auf die nächste schiebt. */
+export function diagramPagePx(s: Pick<DesktopPageSettings, "pageSize" | "marginMm">): { width: number; height: number } {
+  return { width: renderWidthPx(s) - 4, height: Math.floor((PAGE_HEIGHT_MM[s.pageSize] - 2 * s.marginMm) / 25.4 * 96) - 6 };
+}
+
+/** Obsidians Mermaid-Zeichner hängt Zoom-Knöpfe an das Diagramm; im Ausdruck haben sie nichts zu suchen. Er begrenzt ein breites Diagramm auch auf die Breite, die es beim Zeichnen hatte: im Druck gilt die der Seite.
+ *  Ein eingepasstes Diagramm bekommt außerdem 42 px Rand rechts für die Knöpfe, inline: Er schöbe es über die Seite hinaus, und Chromium verkleinerte dann die ganze Notiz (gemessen: 6 %). */
+const DIAGRAM_CONTROLS_CSS = ".pele-zoom { display: none !important; }\n.mermaid svg { margin: 0 !important; }\n.mermaid > svg { max-width: 100% !important; }";
+
+/** Obsidian begrenzt eine Notiz, die im Listenpunkt oder im Absatz eingebettet ist, auf 4000 px und lässt sie dort rollen. Im Druck fehlte alles darunter, ohne Hinweis (gemessen im Druck von Chrome mit Obsidians app.css, Welle 50). */
+const EMBED_HEIGHT_CSS = ".inline-embed > .markdown-embed-content { max-height: none !important; overflow: visible !important; }";
+
+/** Ein Diagramm in Ausschnitten (`obsidian/print-diagrams`): Hülle, Ausschnitt, Rahmen mit Schnittkanten, Zählzeile. Ein Callout darum darf umbrechen, sonst rutschte er ganz auf die nächste Seite. */
+export const PRINT_DIAGRAM_SPLIT_CLASS = "okit-print-split";
+export const PRINT_DIAGRAM_PART_CLASS = "okit-print-part";
+export const PRINT_DIAGRAM_CALLOUT_CLASS = "okit-print-split-callout";
+export const PRINT_DIAGRAM_CSS = [
+  `.${PRINT_DIAGRAM_SPLIT_CLASS} { break-inside: auto !important; overflow: visible !important; }`,
+  `.${PRINT_DIAGRAM_CALLOUT_CLASS} { break-inside: auto !important; }`,
+  `.${PRINT_DIAGRAM_PART_CLASS} { break-inside: avoid; }`,
+  `.${PRINT_DIAGRAM_PART_CLASS}-frame { width: fit-content; line-height: 0; }`,
+  `.${PRINT_DIAGRAM_PART_CLASS}-frame > svg { max-width: none !important; max-height: none !important; overflow: hidden !important; }`,
+  ...["left", "right", "top", "bottom"].map((side) => `.${PRINT_DIAGRAM_PART_CLASS}-frame.is-cut-${side} { border-${side}: 1px dashed #777; }`),
+  `.${PRINT_DIAGRAM_PART_CLASS}-count { height: 20px; font-size: 8pt; line-height: 20px; color: #777; }`,
+].join("\n");
 
 /** Klasse eines Absatzes, der einen Seitenumbruch erzwingt. */
 export const NOTE_PDF_BREAK_CLASS = "okit-note-pdf-break";
@@ -187,7 +212,7 @@ export function desktopExtraCss(
     numberColor,
     footer: s.footer ?? undefined,
   });
-  const parts = [obsidianPrintResetCss(), EDGE_GUARD_CSS, DIAGRAM_CONTROLS_CSS];
+  const parts = [obsidianPrintResetCss(), EDGE_GUARD_CSS, EMBED_HEIGHT_CSS, DIAGRAM_CONTROLS_CSS, PRINT_DIAGRAM_CSS];
   if (profile === "mono") parts.push(paperProfileCss());
   else if (profile === "color") parts.push(printColorCss(theme.light));
   else if (background !== undefined) parts.push(`html, body { background: ${background}; }`);

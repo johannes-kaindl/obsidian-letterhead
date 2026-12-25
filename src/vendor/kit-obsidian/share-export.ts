@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App } from "obsidian";
 import { confirmAction } from "./confirm";
 import { assertWritableName } from "../kit/vault-path";

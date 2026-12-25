@@ -1,21 +1,23 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/mermaid-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/mermaid-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * `renderMermaidSvg`: eine Mermaid-Quelle zu einem SVG, das `checkSvg` besteht (ohne `foreignObject`, ohne `click`), über das `loadMermaid()` von Obsidian (Welle 40, kw40f, Teil B).
  * Für hypertext-exporter, svg-studio und den PDF-Vektorweg, die ein Diagramm als Vektor brauchen und es nicht selbst zeichnen wollen.
  *
- * ## Messbefund (Pilot `mermaid-svg`, Obsidian 1.15.1, gemessen 2026-12-02)
+ * ## Messbefund (Pilot `mermaid-svg`, Obsidian 1.16.2, gemessen 2026-12-25; 1.15.1 am 2026-12-02 mit demselben Ergebnis für die ersten dreizehn Typen)
  *
- * - **Obsidians eigene Zeichnung trägt in 1.15.1 kein `foreignObject`**, weder im Standard noch wenn die Quelle `htmlLabels: true` verlangt (Anweisung `%%{init}%%` und Frontmatter `config:` beide gemessen: 0 `foreignObject`, `checkSvg` nimmt an).
- *   Dreizehn Diagrammtypen (Flussdiagramm, Sequenz, Klassen, Zustand, ER, Gantt, Mindmap, Torte, Journey, Timeline, gitGraph, Quadrant, C4) bestehen den Wächter unverändert. Eine eigene Einstellung `htmlLabels: false` ist deshalb nicht nötig, und
+ * - **Obsidians eigene Zeichnung trägt kein `foreignObject`, solange keine Beschriftung eine Formel enthält**, weder im Standard noch wenn die Quelle `htmlLabels: true` verlangt (Anweisung `%%{init}%%` und Frontmatter `config:` beide gemessen: 0 `foreignObject`, `checkSvg` nimmt an).
+ *   Zweiundzwanzig Diagrammtypen (Flussdiagramm, Sequenz, Klassen, Zustand, ER, Gantt, Mindmap, Torte, Journey, Timeline, gitGraph, Quadrant, C4, xychart, sankey, block, packet, requirement, kanban, architecture, radar, treemap) bestehen den Wächter unverändert. Eine eigene Einstellung `htmlLabels: false` ist deshalb nicht nötig, und
  *   Mermaids globale Konfiguration wird nie verstellt (`mermaid.initialize` wird nicht gerufen): die Darstellung aller anderen Notizen bleibt, wie sie ist (Konfiguration und eine Notiz vorher und nachher gleich gemessen).
  *   Frühere Obsidian-Versionen (1.12.4 zeichnete laut Task hypertext-exporter mit `foreignObject`) liegen unter dem Floor und sind nicht Gegenstand.
- * - **Was der Wächter an der rohen Zeichnung ablehnt, ist `click`:** `click A "https://…"` erzeugt `<a>` (Befunde `forbidden-element:a`, `external-reference:a`). Genau dafür steht der Baustein.
+ * - **Eine Formel (`$$x^2$$`) in einer Beschriftung zeichnet Obsidian als HTML in ein `foreignObject`**; das Ergebnis ist `rejected` (gemessen im Knoten und an der Kante eines Flussdiagramms, in Sequenz, Klasse und Zustand: 5 von 5).
+ *   Der Wächter bleibt dabei streng; die Verbraucher lassen den Code stehen.
+ * - **Was der Wächter sonst an der rohen Zeichnung ablehnt, ist `click`:** `click A "https://…"` erzeugt `<a>` (Befunde `forbidden-element:a`, `external-reference:a`). Genau dafür steht der Baustein.
  *
  * ## Was er tut
  *
  * - **`click`-Zeilen fallen vor dem Rendern** und werden gezählt (`strippedClicks`); der Kit-Vertrag von `svg-guard` bleibt, wie er ist.
  * - **Das Ergebnis geht durch `checkSvg`.** Ein SVG, das der Wächter ablehnt (etwa nach einem Mermaid-Update, das `foreignObject` zurückbringt), kommt als `rejected` mit den Befunden zurück, nie still als „ok“; ein SVG, das ihn besteht, kommt als **Text des
- *   geprüften Baums** (nicht der Text, den Mermaid lieferte) zurück, samt `cost`. Weiter geht es mit `rasterizeSvg` (PNG, Pilot: alle dreizehn Typen ergeben ein PNG mit Inhalt) oder dem Einsetzen des Baums.
+ *   geprüften Baums** (nicht der Text, den Mermaid lieferte) zurück, samt `cost`. Weiter geht es mit `rasterizeSvg` (PNG, Pilot: 21 der 22 Typen ergeben ein PNG mit Inhalt, `architecture` liegt über der Kostengrenze: `too-costly`) oder dem Einsetzen des Baums.
  * - **Fehler als Wert, nie ein Wurf:** leere Quelle, kein Mermaid zu haben (`unavailable`), ein Zeichenfehler oder eine Frist (`timeoutMs`, Standard 15 000) sind `render-failed`; ein Rest im DOM (`#d<id>`) wird entfernt (gemessen: 0 Reste nach einem Syntaxfehler).
  *
  * ## Grenzen

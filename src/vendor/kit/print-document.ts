@@ -1,4 +1,4 @@
-// vendored from code-kit@0.146.0, src/ts/pure/print-document.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.1, src/ts/pure/print-document.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Build the self-contained HTML document that a PDF print run takes, and the `@page` block that
  *  sets its paper.
  *

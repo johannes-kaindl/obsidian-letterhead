@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/print-frame.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/print-frame.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein HTML-Dokument über den Druckdialog des Systems aus einem versteckten Sandbox-Rahmen drucken, mit Aufräumen. NUR AM DESKTOP: auf iOS
  *  trifft `print()` eines Rahmens das Elterndokument, deshalb meldet der Baustein dort nur `onError`.
  *

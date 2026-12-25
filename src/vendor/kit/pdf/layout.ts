@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/pure/pdf/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/pure/pdf/layout.ts
 import { mmToPt, pageSizePt, hexToRgb01 } from './geometry';
 import { calloutColor } from './callout-kinds';
@@ -145,6 +145,7 @@ export function layoutDocument(source: Block[], options: LayoutOptions): LayoutR
       emitInlines(runs, baseSize, null, TEXT, baseSize * 0.25, indent - mmToPt(6));
       for (const child of (item.children || [])) {
         if (child.type === 'list') renderListItems(child.items, child.ordered, level + 1);
+        else if (child.type === 'code') { const saved = boxL; boxL += indent; renderBlock(child); boxL = saved; } // the box starts where the text of the item starts
         else renderBlockIndented(child, indent, TEXT);
       }
     }
