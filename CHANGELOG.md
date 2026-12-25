@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
+
+### Fixed
+
+- If a note is open with typing that Obsidian has not saved yet, the letter properties written by the plugin are no longer lost. Until now, the next save could put the old text back after the plugin had already reported success.
+- If the letter properties cannot be written, the message gives the reason.
+- A note that is not stored as UTF-8 text, for example in Latin-1, is no longer changed, and the message says why. Until now writing the letter properties replaced its umlauts and other special characters for good.
+- If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
+
 ## [1.18.0] — 2026-12-25
 
 ### Added

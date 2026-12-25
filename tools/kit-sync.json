@@ -34,7 +34,11 @@
         "link-target",
         "shared-settings",
         "folder-hide",
-        "html-scan"
+        "html-scan",
+        "block-writer",
+        "edit-confirmed",
+        "note-edit",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -94,7 +98,11 @@
         "validate-input",
         "svg-size",
         "code-spans",
-        "read-value"
+        "read-value",
+        "diff",
+        "fence-body",
+        "plan-tiles",
+        "sha256"
       ]
     },
     {
@@ -144,7 +152,14 @@
         "raster-canvas",
         "rasterize-svg",
         "document-sheets",
-        "render-remote-block"
+        "render-remote-block",
+        "edit-frontmatter",
+        "edit-note",
+        "main-markdown-view",
+        "note-settled",
+        "print-diagrams",
+        "settings-file-notices",
+        "write-ports"
       ],
       "rewrite": [
         [
