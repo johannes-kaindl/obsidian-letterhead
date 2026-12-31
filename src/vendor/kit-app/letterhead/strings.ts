@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/letterhead/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI strings EN/DE; the engine (current language, `t`, placeholders) is code-kit `pure/i18n`,
 // the language comes from the kit module `plugin-language` (`initPluginLanguage()` in onload,
 // before the first command is registered). Wording is ported from main.js.reference:172-371.
@@ -251,3 +251,9 @@ export const LETTERHEAD_STRINGS_DE: Record<string, string> = de;
 defineStrings(UI_STRINGS);
 
 export { t, getLang } from '../../kit/i18n';
+
+/** Was ein Neubeginn mit Standardwerten kostet (Kit `external-settings`, `startOver`). */
+export const START_OVER = {
+  en: "Your sender details are stored in the same file and are empty after that.",
+  de: "Deine Absenderangaben stehen in derselben Datei und sind danach leer.",
+};

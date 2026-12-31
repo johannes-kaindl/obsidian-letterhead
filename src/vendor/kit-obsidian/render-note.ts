@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-note.ts — eine Notiz mit Obsidians Renderer in einen DOM-Baum holen, der VOLLSTÄNDIG gezeichnet ist: Host am Dokument, Frist, Mermaid-Wartezeit, Ruhe-Regel mit fester Obergrenze, Befunde statt Würfe.
 //
 // Warum es das gibt (Welle 36, Bestellung hypertext-exporter 1): drei Exporter rendern dieselbe Sache dreimal verschieden. epub-exporter (`deps.ts`) rendert in einen LOSEN Host ohne Frist, Letterhead im Vektor-Weg ebenso;
@@ -25,13 +25,17 @@
 // **Nur Notiztext, kein Modelltext.** Der Baustein rendert Notizen des Nutzers für einen Export, wie Paperize und epub-exporter, ohne Linkschutz (`dom-guard`). Text aus einem Modell oder einer fremden Quelle gehört in `renderMarkdownGuarded`;
 // im Dach steht die Stelle darum in `KEIN_TRAEGER` von `tools/linkschutz_check.py` (Entscheidung Kit-Master 2026-11-19, Welle 36).
 
-import { Component, MarkdownRenderer, type App, type TFile } from "obsidian";
+import { Component, getFrontMatterInfo, MarkdownPreviewRenderer, MarkdownRenderer, parseYaml, type App, type MarkdownPostProcessor, type TFile } from "obsidian";
 import { realClock, type ClockPort } from "./clock";
 import { withTimeout } from "../kit/timeout";
 import { errorMessage } from "../kit/error-message";
 import { countFences } from "../kit/fences";
 import { waitForMermaid, MERMAID_WAIT_TIMEOUT_MS } from "../kit/mermaid-wait";
-import { disarmCreationLoads, watchRemote } from "./render-remote-block";
+import { parkAddresses } from "../kit/parked-address";
+import { holdDiagrams, mayLoadRemote, settleBuilt, settleRemote, watchRemote, type DiagramGuard } from "./render-remote-block";
+import { withoutRemoteCovers } from "./render-remote-bases";
+import { drawBlocked, embedReader, findLoadingEmbeds, type EmbedReader } from "./render-remote-embeds";
+import { guardMath, MATH_GUARD_LINGER_MS } from "./render-remote-math";
 
 export const RENDER_NOTE_TIMEOUT_MS = 10_000;
 export const RENDER_NOTE_SETTLE_QUIET_MS = 250;
@@ -82,14 +86,30 @@ export interface RenderedNote {
   /** Der Host: hängt am Dokument, im Sichtbereich und unsichtbar, nur bis der Rückruf endet. */
   root: HTMLElement;
   findings: RenderNoteFinding[];
-  /** Nur mit `remote: "block"`: die weggenommenen Adressen (ohne die geparkten der Medien, siehe `takeParkedAddress`), und ob die Formeln als Quelltext dastehen, weil eine davon laden könnte. */
-  remote?: { blocked: string[]; mathAsSource: boolean };
+  /** Nur mit `remote: "block"`: was die Sperre an der Notiz geändert hat. */
+  remote?: RemoteReport;
+}
+
+export interface RemoteReport {
+  /** Die weggenommenen Adressen, ohne die geparkten der Medien (`takeParkedAddress`). */
+  blocked: string[];
+  /** Formeln mit einem Befehl stehen als Quelltext da, weil MathJax sich nicht bewachen ließ. */
+  mathAsSource: boolean;
+  /** So viele Mermaid-Diagramme stehen als Quelltext da, weil sie etwas laden könnten. */
+  diagrams: number;
+  /** So viele Bases-Ansichten zeigen ihre Titelbilder nicht. */
+  covers: number;
+  /** So viele Suchblöcke eingebetteter Notizen stehen als Quelltext da. */
+  queries: number;
+  /** So viele Rahmen (`iframe`) sind nicht gezeichnet; an ihrer Stelle steht ein Link, nur für einen, den ein anderes Plugin beim Zeichnen einsetzt, nichts. */
+  frames: number;
 }
 
 export interface RenderNotePorts {
   clock: ClockPort;
   sleep: (ms: number) => Promise<void>;
-  render: (markdown: string, host: HTMLElement, sourcePath: string, component: { unload(): void }) => Promise<void>;
+  /** `built` (nur mit `remote: "block"`) läuft, sobald der Baum unter `host` steht, vor allen Nachbearbeitern und vor den Einbettungen. `original` ist der Text der Notiz, wenn `markdown` davon abweicht. */
+  render: (markdown: string, host: HTMLElement, sourcePath: string, component: { unload(): void }, built?: () => void, original?: string) => Promise<void>;
   createComponent: () => { unload(): void };
   /** Meldet jede Änderung unter `host`; die Rückgabe meldet den Beobachter ab. */
   observe: (host: HTMLElement, onChange: () => void) => () => void;
@@ -97,6 +117,11 @@ export interface RenderNotePorts {
   visibility: () => string;
   /** Löst `linkpath` (leer = die Quellnotiz selbst) wie ein Link auf und liest den Zwischenspeicher-Eintrag; `null`, wenn die Datei nicht existiert (dann gibt es nichts zu warten, `embed-missing` meldet es). */
   lookupNote: (linkpath: string, sourcePath: string) => NoteCacheState | null;
+  /** Nur mit `remote: "block"`: wohin eine Einbettung zeigt und was dort steht. */
+  embeds: EmbedReader;
+  /** Nur mit `remote: "block"`: der Wächter an MathJax (`render-remote-math`) und die Base ohne Titelbilder aus dem Netz (`render-remote-bases`). */
+  guardMath: typeof guardMath;
+  withoutCovers: (base: string) => { text: string; views: number } | null;
 }
 
 export interface RenderNoteSettleOptions { quietMs?: number; ceilingMs?: number; pollMs?: number }
@@ -114,14 +139,14 @@ export interface RenderNoteOptions {
   /** Frist für `MarkdownRenderer.render`, Vorgabe 10 000 ms. */
   renderTimeoutMs?: number;
   mermaidTimeoutMs?: number;
-  /** Erwartete Diagramme; Vorgabe die Zahl der mermaid-Fences im Text. */
+  /** Erwartete Diagramme; Vorgabe die Zahl der mermaid-Fences im Text. Mit `remote: "block"` wartet der Lauf höchstens auf die der Notiz selbst, nicht auf die in Einbettungen. */
   expectedMermaid?: number;
   settle?: RenderNoteSettleOptions;
   /** Frist für das Warten auf den Metadaten-Zwischenspeicher je Zielnotiz einer Abschnitts-Einbettung, Vorgabe 5 000 ms; bei Ablauf Befund `metadata-not-ready`. */
   cacheTimeoutMs?: number;
   /** Weitere Regeln für „noch nicht fertig“ (z. B. Platzhalter eines anderen Plugins); zusätzlich zu `RENDER_NOTE_PLACEHOLDERS`. */
   placeholderSelectors?: RenderNotePlaceholder[];
-  /** `"block"`: beim Zeichnen wird keine Netz-Adresse abgerufen (`render-remote-block`, dort auch die Grenze bei Einbettungen). Ohne Angabe lädt der Browser alles, was die Notiz nennt, wie in der Leseansicht:
+  /** `"block"`: beim Zeichnen wird keine Netz-Adresse abgerufen (`render-remote-block`, dort auch die Grenzen). Ohne Angabe lädt der Browser alles, was die Notiz nennt, wie in der Leseansicht:
    *  richtig für ein PDF, das die Bilder zeigen soll, falsch für ein Ziel, das Netzbilder ohnehin nicht trägt (HTML-Datei, EPUB). */
   remote?: "block";
   /** Auch in einem versteckten Fenster zeichnen (Vorgabe `false`: Befund `window-hidden`, kein Zeichnen). */
@@ -142,13 +167,58 @@ export function isCacheEntryCurrent(entry: unknown, stat: { mtime: number; size:
   return e.mtime === stat.mtime && e.size === stat.size;
 }
 
+/** Die Eigenschaften, wie Obsidian sie den Nachbearbeitern gibt (gelesen an 1.16.2): nur ein Objekt zählt, unlesbares YAML ist `null`. */
+function propertiesOf(markdown: string): unknown {
+  const info = getFrontMatterInfo(markdown);
+  if (!info.exists) return undefined;
+  try {
+    const read: unknown = parseYaml(info.frontmatter);
+    return typeof read === "object" && read !== null && !Array.isArray(read) ? read : undefined;
+  } catch {
+    return null;
+  }
+}
+
+/** Zeichnet und ruft `built` als ersten Nachbearbeiter. Nachbearbeiter gelten für die ganze App; Obsidian ruft sie aber noch im Aufruf von `render` (gelesen an 1.16.2), also ist dieser danach schon wieder abgemeldet und sieht nur `host`.
+ *  Käme er in einer anderen Version erst später, bliebe er bis zum Ende des Zeichnens. */
+function drawWithFirstLook(draw: () => Promise<void>, host: HTMLElement, built: () => void, original: string | undefined): Promise<void> {
+  let ran = false;
+  const first: MarkdownPostProcessor = (el, ctx) => {
+    if (ran || el !== host) return;
+    ran = true;
+    // Mit toten Adressen kann das YAML ein anderes sein (`http:` als Name einer Eigenschaft), also zählt der Text der Notiz.
+    if (original !== undefined) (ctx as { frontmatter?: unknown }).frontmatter = propertiesOf(original);
+    built();
+  };
+  const remove = (): void => { MarkdownPreviewRenderer.unregisterPostProcessor(first); };
+  MarkdownPreviewRenderer.registerPostProcessor(first, Number.NEGATIVE_INFINITY);
+  let drawn: Promise<void>;
+  try {
+    drawn = draw();
+  } catch (e) {
+    remove();
+    throw e;
+  }
+  if (ran) {
+    remove();
+    return drawn;
+  }
+  return drawn.finally(remove);
+}
+
 function defaultPorts(app: App, clock: ClockPort, doc: Document): RenderNotePorts {
   return {
     clock,
     sleep: (ms) => new Promise<void>((resolve) => { clock.setTimeout(resolve, ms); }),
-    render: (markdown, host, sourcePath, component) => MarkdownRenderer.render(app, markdown, host, sourcePath, component as Component),
+    render: (markdown, host, sourcePath, component, built, original) => {
+      const draw = (): Promise<void> => MarkdownRenderer.render(app, markdown, host, sourcePath, component as Component);
+      return built === undefined ? draw() : drawWithFirstLook(draw, host, built, original);
+    },
     createComponent: () => new Component(),
     visibility: () => doc.visibilityState,
+    embeds: embedReader(app),
+    guardMath,
+    withoutCovers: (base) => withoutRemoteCovers(app, base),
     lookupNote: (linkpath, sourcePath) => {
       const file: TFile | null = linkpath === "" ? app.vault.getFileByPath(sourcePath) : app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
       if (!file) return null;
@@ -223,35 +293,68 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
   host.setAttribute("aria-hidden", "true");   // im Sichtbereich, aber nicht für Vorlesegeräte
   const comp = ports.createComponent();
   const blocked = new Set<string>();
-  let mathAsSource = false;
-  let markdown = opts.markdown;
+  const remote: Omit<RemoteReport, "blocked"> = { mathAsSource: false, diagrams: 0, covers: 0, queries: 0, frames: 0 };
   let stopRemote: (() => void) | null = null;
-  if (opts.remote === "block") {
-    // Schon stillgelegte Reste (`url()`) melden nichts; genannt wird die Adresse, nicht der ganze Stil-Text.
-    const remember = (ref: string): void => {
-      const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
-      if (url !== undefined) blocked.add(url);
-    };
-    markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; });
-    stopRemote = watchRemote(host, remember);
-  }
-  const stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
+  let diagrams: DiagramGuard | null = null;
+  let stopObserving: (() => void) | null = null;
+  let stopMath: (() => void) | null = null;
+  let over = false;
+  // Schon stillgelegte Reste (`url()`) melden nichts; genannt wird die Adresse, nicht der ganze Stil-Text.
+  const remember = (ref: string): void => {
+    const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
+    if (url !== undefined) blocked.add(url);
+  };
+  const countFrame = (): void => { remote.frames++; };
+  let lostDiagrams = 0;
+  /** Die Notiz und jede Einbettung, in der etwas lädt, mit einem Text ohne Netz-Adressen zeichnen (`render-remote-embeds`). */
+  const drawBlockedNote = async (): Promise<void> => {
+    const guard = await ports.guardMath(remember, clock);
+    if (over) { guard?.(); return; }   // Frist abgelaufen, der Aufrufer ist schon weiter.
+    stopMath = guard;
+    await drawBlocked({
+      markdown: opts.markdown, sourcePath: opts.sourcePath, host, reader: ports.embeds,
+      // Ohne Wächter an MathJax zeichnet das Kit auch jede Einbettung mit einem Befehl selbst, sonst käme ihre Formel ungeprüft an.
+      embeds: await findLoadingEmbeds(opts.markdown, opts.sourcePath, ports.embeds.read, (text) => mayLoadRemote(text) || (guard === null && text.includes("\\"))),
+      // Wo nichts laden kann, liest Obsidian den Text der Notiz selbst: Dann gleicht der Export dem ohne die Sperre von vornherein.
+      render: (text, el, path, built) => {
+        const parked = mayLoadRemote(text) ? parkAddresses(text) : text;
+        return ports.render(parked, el, path, comp, built, parked === text ? undefined : text);
+      },
+      settle: (el) => {
+        const seen = settleBuilt(el, { mathGuarded: guard !== null, withoutCovers: ports.withoutCovers }, remember);
+        if (el === host) lostDiagrams = seen.diagrams;
+        else remote.queries += el.querySelectorAll("code.language-query").length;
+        remote.mathAsSource ||= seen.mathAsSource;
+        remote.diagrams += seen.diagrams;
+        remote.covers += seen.covers;
+        remote.frames += seen.frames;
+      },
+      alive: () => host.isConnected,
+    });
+  };
   let lastChange = clock.now();
   try {
+    // Ab hier meldet sich etwas an, auch app-weit: Scheitert ein Schritt, räumt `finally` alles wieder weg.
+    if (opts.remote === "block") {
+      stopRemote = watchRemote(host, remember, countFrame);
+      diagrams = holdDiagrams(host, (ref) => { remote.diagrams++; remember(ref); }, () => stopMath !== null);
+    }
+    stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
     const renderMs = positive(opts.renderTimeoutMs, RENDER_NOTE_TIMEOUT_MS);
-    const expectedMermaid = opts.expectedMermaid ?? countFences(markdown, "mermaid");
     let rendered = false;
     const hidden = opts.drawWhenHidden !== true && ports.visibility() === "hidden";
     if (hidden) findings.push({ kind: "window-hidden" });
     else try {
-      await waitForEmbedTargets(markdown, opts.sourcePath, ports, positive(opts.cacheTimeoutMs, RENDER_NOTE_CACHE_TIMEOUT_MS), Math.max(1, positive(opts.settle?.pollMs, RENDER_NOTE_SETTLE_POLL_MS)), findings);
-      const r = await withTimeout(ports.render(markdown, host, opts.sourcePath, comp), renderMs, clock);
+      await waitForEmbedTargets(opts.markdown, opts.sourcePath, ports, positive(opts.cacheTimeoutMs, RENDER_NOTE_CACHE_TIMEOUT_MS), Math.max(1, positive(opts.settle?.pollMs, RENDER_NOTE_SETTLE_POLL_MS)), findings);
+      const r = await withTimeout(stopRemote === null ? ports.render(opts.markdown, host, opts.sourcePath, comp) : drawBlockedNote(), renderMs, clock);
       if (r.timedOut) findings.push({ kind: "render-timeout", ms: renderMs });
       else rendered = true;
     } catch (e) {
       findings.push({ kind: "render-failed", message: errorMessage(e) });
     }
     if (rendered) {
+      // Ein Diagramm mit einem Formelbefehl wird erst nach dem ersten Blick Text, es fehlt in der Zählung von `holdDiagrams` also noch.
+      const expectedMermaid = Math.min(opts.expectedMermaid ?? countFences(opts.markdown, "mermaid"), diagrams?.drawable() ?? Infinity) - lostDiagrams;
       if (expectedMermaid > 0) {
         const { drawn, timedOut } = await waitForMermaid(host, expectedMermaid, {
           timeoutMs: positive(opts.mermaidTimeoutMs, MERMAID_WAIT_TIMEOUT_MS), sleep: ports.sleep, now: () => clock.now(),
@@ -273,11 +376,17 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
       for (const el of Array.from(host.querySelectorAll(".mod-empty, .mod-empty-attachment"))) findings.push({ kind: "embed-missing", target: el.getAttribute("src") ?? "" });
     }
     if (stopRemote === null) return await use({ root: host, findings });
+    settleRemote(host, remember, countFrame);
     // Der Beobachter bleibt, solange der Rückruf läuft: ein Plugin zeichnet auch später noch in den Host.
-    return await use({ root: host, findings, remote: { blocked: [...blocked], mathAsSource } });
+    return await use({ root: host, findings, remote: { blocked: [...blocked], ...remote } });
   } finally {
+    over = true;
+    // Nach einer Frist, in einem Diagramm oder einer Einbettung wird auch später noch gezeichnet: Der Wächter geht erst danach.
+    const stopMathLater = stopMath as (() => void) | null;
+    if (stopMathLater !== null) clock.setTimeout(stopMathLater, MATH_GUARD_LINGER_MS);
     stopRemote?.();
-    stopObserving();
+    diagrams?.stop();
+    stopObserving?.();
     host.remove();
     comp.unload();
   }

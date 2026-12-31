@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/print-diagrams.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/print-diagrams.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Mermaid-Diagramme im gezeichneten Notizbaum für den Druck aufteilen (Welle 50, SK-25). Die Rechnung steht in `pure/pdf/diagram-parts`, hier die Messung am DOM und der Umbau.
 //
 // Ein Ausschnitt ist eine Kopie des ganzen SVG mit engerer `viewBox`: Der Browser schneidet, das Bild bleibt Vektor, und Text bleibt Text. Gleiche `id`s in den Kopien stören nicht, weil jede Kopie dasselbe enthält.

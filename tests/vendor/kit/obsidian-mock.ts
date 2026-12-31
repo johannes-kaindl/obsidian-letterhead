@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/testing/obsidian-mock.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Self-contained Obsidian test double for obsidian-kit.
 // - Zero external imports (NOT from "obsidian", NOT from "vitest").
 // - Consumed via vitest `resolve.alias` as a drop-in for `import ... from "obsidian"`,
@@ -1017,6 +1017,33 @@ function mockLocateFrontmatter(content: string): { from: number; raw: string; bo
   }
 }
 
+/** Wie Obsidian (gelesen an 1.16.2): `#^block`, `#Überschrift`, `#Ober#Unter`; Fußnoten fehlen hier. `null`, wenn der Teil nicht im Zwischenspeicher steht. */
+export function resolveSubpath(cache: any, subpath: string): any {
+  const parts = subpath.split("#").filter((p) => p !== "");
+  const [first = ""] = parts;
+  if (parts.length === 1 && first.startsWith("^")) {
+    const id = first.slice(1).toLowerCase();
+    const block = Object.entries(cache?.blocks ?? {}).find(([key]) => key.toLowerCase() === id)?.[1] as any;
+    if (block === undefined) return null;
+    const list = (cache.listItems ?? []).find((l: any) => l.id?.toLowerCase() === id) ?? null;
+    return { type: "block", block, list, start: block.position.start, end: block.position.end };
+  }
+  const plain = (t: string): string => t.replace(/[!"#$%&()*+,.:;<=>?@^`{|}~/[\]\\]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  let level = 0;
+  let current: any = null;
+  let next: any = null;
+  let at = 0;
+  for (const heading of cache?.headings ?? []) {
+    if (current !== null && heading.level <= level) { next = heading; break; }
+    if (current === null && heading.level > level && plain(heading.heading) === plain(parts[at] ?? "")) {
+      at++;
+      level = heading.level;
+      if (at === parts.length) current = heading;
+    }
+  }
+  return current === null ? null : { type: "heading", current, next, start: current.position.start, end: next?.position.start ?? null };
+}
+
 /** `getFrontMatterInfo(content)` (calendar-notes, Welle 19): Nachbildung nach `obsidian.d.ts`. Erkennt nur den einfachen
  *  `---\n…\n---`-Block am Dateianfang, ohne YAML zu lesen — gebraucht werden die Offsets (`contentStart` = Beginn des Rumpfes).
  *  Grenzen: `frontmatter` ist der Text ohne die Begrenzer und ohne das Zeilenende davor (die echte Funktion liefert es mit, gemessen 1.15.1: `to` liegt dort eins höher);
@@ -1027,6 +1054,9 @@ export function getFrontMatterInfo(content: string): { exists: boolean; frontmat
   if (!span) return { exists: false, frontmatter: "", from: 0, to: 0, contentStart: 0 };
   return { exists: true, frontmatter: span.raw, from: span.from, to: span.from + span.raw.length, contentStart: span.bodyFrom };
 }
+
+/** `loadMathJax()`: lädt nichts. `window.MathJax` stellt ein Test selbst; ohne es verhält sich der Code wie bei einem Obsidian, in dem MathJax fehlt. */
+export function loadMathJax(): Promise<void> { return Promise.resolve(); }
 
 /** `parseYaml(yaml)`: liest **nur JSON** (eine Teilmenge von YAML), ein leerer Text ist `null`. Der Mock bringt keinen YAML-Leser mit (er wird ohne
  *  Abhängigkeiten vendored); anderes YAML wirft mit Nennung des Mocks. Ein Test, der echtes YAML braucht, stellt `parseYaml` selbst (`vi.mock`). */
@@ -1060,6 +1090,11 @@ export class SecretComponent {
   setDisabled(d: boolean): this { this.disabled = d; return this; }
   /** Testhilfe (nicht in Obsidian): der Nutzer wählt im Schlüsselbund-Dialog einen Eintrag, oder löst per X (`null`). */
   choose(id: string | null): void { this.setValue(id); this.changeCallback?.(id); }
+}
+
+/** Der Dateiteil eines Links, ohne Überschrift oder Block (`Notiz#Kapitel` → `Notiz`). */
+export function getLinkpath(linktext: string): string {
+  return (linktext.split("#")[0] ?? "").replace(/\u00a0/g, " ").trim();
 }
 
 /** Desktop-Adapter des Vaults (health-vitals, vault-rag, Welle 19): Plugins prüfen `adapter instanceof FileSystemAdapter`, bevor sie
@@ -1197,6 +1232,8 @@ export function makeFakeApp(): any {
       getFolderByPath: fn((path: string) => { const f = vault.getAbstractFileByPath(path); return f instanceof TFolder ? f : null; }),
     }),
     workspace: Object.assign(workspace, {
+      /** Das Element des Hauptfensters; sein `ownerDocument` ist im Mock das Dokument, das der Test als `activeDocument` stubbt (`openDocuments`). */
+      containerEl: Object.defineProperty({}, "ownerDocument", { enumerable: true, get: () => (globalThis as { activeDocument?: unknown }).activeDocument ?? (globalThis as { document?: unknown }).document }),
       /** Liest die angemeldeten Editor-Erweiterungen neu; die Mock-App hat keinen Editor. */
       updateOptions: fn(),
       getActiveFile: fn().mockReturnValue(null),
@@ -1229,6 +1266,9 @@ export function makeFakeApp(): any {
       getFileCache: fn().mockReturnValue(null),
       getFirstLinkpathDest: fn().mockReturnValue(null),
       on: fn(),
+      // In Obsidian immer da, in einem leeren Vault leer.
+      resolvedLinks: {},
+      unresolvedLinks: {},
     },
     fileManager: {
       processFrontMatter: fn().mockResolvedValue(undefined),
@@ -1356,11 +1396,28 @@ export function moment(input?: Date | number | string, format?: string, strict?:
 }
 moment.locale = (_name?: string): string => "en";
 
-/** `render` schreibt den Markdown als Text ins Element (kein Parser im Mock); Tests ersetzen `render`. */
+type MockPostProcessor = ((el: any, ctx: any) => unknown) & { sortOrder?: number };
+const postProcessors: MockPostProcessor[] = [];
+/** Nachbearbeiter gelten wie in Obsidian für die ganze App und laufen nach `sortOrder`; `MarkdownRenderer.render` ruft sie noch im Aufruf (gelesen an 1.16.2). */
+export const MarkdownPreviewRenderer = {
+  postProcessors,
+  registerPostProcessor(fn: MockPostProcessor, sortOrder?: number): void {
+    fn.sortOrder = sortOrder;
+    postProcessors.push(fn);
+    postProcessors.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  },
+  unregisterPostProcessor(fn: MockPostProcessor): void {
+    const at = postProcessors.indexOf(fn);
+    if (at >= 0) postProcessors.splice(at, 1);
+  },
+};
+
+/** `render` schreibt den Markdown als Text ins Element (kein Parser im Mock) und ruft die Nachbearbeiter; Tests ersetzen `render`. */
 export const MarkdownRenderer = {
-  render: ((_app: unknown, markdown: string, el: any, _sourcePath: string, _component: unknown): Promise<void> => {
+  render: ((_app: unknown, markdown: string, el: any, sourcePath: string, _component: unknown): Promise<void> => {
     el.textContent = markdown;
-    return Promise.resolve();
+    const ctx = { sourcePath, frontmatter: undefined, containerEl: el, promises: [], addChild: () => undefined, getSectionInfo: () => null };
+    return Promise.all(postProcessors.map((fn) => fn(el, ctx))).then(() => undefined);
   }) as (app: unknown, markdown: string, el: any, sourcePath: string, component: unknown) => Promise<void>,
 };
 
@@ -1388,6 +1445,7 @@ export const defaultStubs = {
   // Lebensdauer-Anker und Markdown-Renderer (seit 0.61.1 hier, vorher nur benannte Exporte)
   Component,
   MarkdownRenderer,
+  MarkdownPreviewRenderer,
   // base (>=4/5)
   Notice,
   Plugin,
@@ -1421,6 +1479,7 @@ export const defaultStubs = {
   SecretComponent,
   FileSystemAdapter,
   getFrontMatterInfo,
+  loadMathJax,
   parseYaml,
   stringifyYaml,
   Menu,

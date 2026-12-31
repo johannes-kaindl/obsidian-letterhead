@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/letterhead/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  `LetterheadApp`: settings, rendering helpers, the resolve step from a
  *  note to a letter model, and the export, print and preview flows.
@@ -177,7 +177,7 @@ export class LetterheadApp {
   }
 
   /* Adds the most important letter fields to the active note's frontmatter
-     without touching existing values (uses Obsidian's processFrontMatter). */
+     without touching existing values. */
   async insertFrontmatterTemplate(): Promise<void> {
     const file = this.activeNote();
     if (!file) return;
@@ -341,7 +341,7 @@ export class LetterheadApp {
 
   /** The custom CSS back to the preset, the old one saved first (see `resetToPreset`). The caller has the consent already. */
   async resetCustomCss(): Promise<PresetReset> {
-    const result = await resetToPreset(this.app, this.plugin, () => this.settings, () => this.saveSettings());
+    const result = await resetToPreset(this.app, this.plugin, () => this.settings);
     if (result === 'done' && this.settingTab) refreshSettingsTab(this.settingTab);
     return result;
   }

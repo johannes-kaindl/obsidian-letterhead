@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ziel der Ausgabe, Schreiber (Welle 36, h2b, Bestellung 13 der Design-Linie hypertext; gehoben aus epub-exporter@e6f3a42 `src/obsidian/output.ts` `writeEpub`).
 //
 // Nimmt Bytes, einen Basisnamen und eines der vier Ziele (`OutputDestination`, reiner Teil in `src/pure/output-target.ts`) und schreibt:
@@ -28,7 +28,7 @@ import { withTimeout, type TimeoutTimers } from "../kit/timeout";
 import { outputFileName, resolveOutputPath, type OutputDestination } from "../kit/output-target";
 import { pathReserved, reservePath } from "./path-reservation";
 import { replaceFileSafely } from "./replace-file-safely";
-import { shareExport, type ShareExportResult, type ShareExportStrings } from "./share-export";
+import { shareExport, type ShareExportOptions, type ShareExportResult } from "./share-export";
 
 export interface ExportOutputOptions {
   destination: OutputDestination;
@@ -50,8 +50,8 @@ export interface ExportOutputOptions {
   nameFor?: (version: number) => string;
   /** Wird bei `ifExists: "replace"` mit dem Pfad gerufen, wenn dort schon eine Datei liegt; `false` bricht ab (`{ ok: false, cancelled: true }`). */
   confirmReplace?: (path: string) => Promise<boolean>;
-  /** Nur für `share` nötig: der versteckte Ordner (`.epub-export`) und die Texte. */
-  share?: { dir: string; strings?: ShareExportStrings };
+  /** Nur für `share` nötig: der versteckte Ordner (`.epub-export`), die Texte und weitere eigene Endungen (`ShareExportOptions.ownExtensions`). */
+  share?: Pick<ShareExportOptions, "dir" | "strings" | "ownExtensions">;
 }
 
 export type ExportOutputResult =
@@ -192,7 +192,7 @@ export async function writeExportOutput(app: App, bytes: Uint8Array, o: ExportOu
     if (o.destination === "share") {
       if (o.share === undefined) return { ok: false, message: "Für das Ziel „share“ fehlt der Ordner (`share.dir`)." };
       const fileName = outputFileName(o.baseName, o.extension, o.fallbackName);
-      const result = await shareExport(app, bytes, { dir: o.share.dir, fileName, mime: o.mime, strings: o.share.strings });
+      const result = await shareExport(app, bytes, { ...o.share, fileName, mime: o.mime });
       // `shareExport` hat seine eigene Fehlermeldung schon gezeigt; hier nur der Befund für den Aufrufer.
       if (result.outcome === "failed") return { ok: false, message: errorMessage(result.error) };
       return { ok: true, destination: "share", share: result };

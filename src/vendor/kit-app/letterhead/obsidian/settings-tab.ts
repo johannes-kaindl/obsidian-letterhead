@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/letterhead/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* ------------------------------------------------------------------ *
  *  Settings tab.
  *
@@ -237,7 +237,7 @@ export class LetterheadSettingTab extends PluginSettingTab {
     if (!ok) return;
     let result: PresetReset;
     try {
-      result = await resetToPreset(this.app, this.host.plugin, () => this.host.settings, () => this.host.saveSettings());
+      result = await resetToPreset(this.app, this.host.plugin, () => this.host.settings);
     } catch (e) {
       console.error('Letterhead: the reset of the custom CSS could not be saved', e);
       new Notice(t('notice_preset_save_failed'));

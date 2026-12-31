@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/pure/pdf/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/pure/pdf/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { listAllFences } from '../fences';
 
 export interface ExtractedCode {

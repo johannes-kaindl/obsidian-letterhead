@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/letterhead/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Letterhead als App im Kit (Welle 41, Umzug obsidian-letterhead): der Einstieg `mountLetterhead(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountLetterhead`), `styles.css` (Kopie von
 // `LETTERHEAD_CSS`) und Doku; alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/letterhead/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
 //
@@ -9,7 +9,7 @@ import { t } from "../../kit/i18n";
 import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
 import { watchOutputTarget } from "../../kit-obsidian/output-destination-setting";
 import { refreshSettingsTab } from "../../kit-obsidian/settings_walker";
-import { LETTERHEAD_STRINGS_DE, LETTERHEAD_STRINGS_EN } from "./strings";
+import { LETTERHEAD_STRINGS_DE, LETTERHEAD_STRINGS_EN, START_OVER } from "./strings";
 import { LetterheadApp } from "./obsidian/app";
 import { LetterheadSettingTab } from "./obsidian/settings-tab";
 import { registerLetterheadCli } from "./obsidian/cli";
@@ -29,7 +29,7 @@ export async function mountLetterhead(plugin: Plugin): Promise<LetterheadApp> {
   // Die Sprache vor jedem sichtbaren Text: Obsidian liest Befehlsnamen nur beim Registrieren.
   initPluginLanguage({ strings: { en: LETTERHEAD_STRINGS_EN, de: LETTERHEAD_STRINGS_DE } });
   // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
-  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); }, { startOver: START_OVER });
   await external.start(async () => {
     await app.loadSettings();
     Object.defineProperties(plugin, {

@@ -1,303 +1,218 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-block.ts — eine Notiz für einen Export zeichnen, ohne dass der Browser dabei eine Netz-Adresse abruft. `withRenderedNote({ …, remote: "block" })` schaltet es ein; dieses Modul trägt die Regeln.
 //
 // Warum: Gezeichnet wird am Dokument, dort lädt der Browser jede Adresse, sobald das Element steht. Gemessen 2026-12-23 (Obsidian 1.16.2, lokaler Server): 21 von 21 Adressen ohne Schutz. Ein Export über viele fremde Notizen ruft damit
 // lauter Seiten auf, die niemand angesehen hat (Zählpixel). Herkunft: `apps/hypertext-exporter/obsidian/render.ts` (Welle 50, Urteile 16 und 17), gehoben für epub-exporter.
 //
-// Zwei Schichten:
-//   (1) Im TEXT wird stillgelegt, was schon beim ERZEUGEN lädt ({@link disarmCreationLoads}): jede rohe Marke mit Netz-Adresse (außer dem Ziel eines `<a>`), ein Mermaid-Block, der wirklich lädt (er wird zu `text`), Bild-Markdown auf Video-Seiten
-//       (Obsidian macht daraus sofort ein `iframe`; es wird ein Link) und Formeln mit MathJax-Befehlen, die laden können. Bei `img`, `video`, `audio` und `source` wandert nur die Adresse nach `data-okit-remote-*`, das Element bleibt.
-//       Ein erst aus Makros zusammengesetztes `url(` sieht nur Schicht 2.
-//   (2) Was der Renderer erzeugt, nimmt ein Beobachter am Host weg ({@link watchRemote}); der Rückruf läuft als Mikroaufgabe nach dem Einfügen und kommt dem Laden zuvor (gemessen an `<img>`, `<video>`, `<audio>`, `source`, `srcset`).
+// Drei Schritte:
+//   (1) Im TEXT macht `pure/parked-address` jede Adresse tot, ohne zu fragen, was sie ist. Kein Textleser entscheidet, was Bild, Marke, Formel oder Code ist: Daran ist jede frühere Fassung gescheitert (zuletzt an einem Zaun, den Obsidian nicht als
+//       einen las, review-3, 2026-12-25).
+//   (2) Am GEBAUTEN BAUM räumt {@link settleBuilt} auf, in derselben Aufgabe, in der Obsidian ihn einhängt, und vor jedem anderen Nachbearbeiter (`render-note`, Port `render`): Medien bekommen ihre Ersatzquelle, ladende Diagramme werden
+//       Text, Rahmen werden Links, Bases verlieren Titelbilder aus dem Netz (`render-remote-bases`). Alle übrigen Adressen kommen zurück, bevor Mermaid, MathJax, die Code-Färbung oder ein anderes Plugin den Text liest. Eingebettete Notizen, in denen etwas lädt, gehen denselben Weg (`render-remote-embeds`).
+//       Diagramme prüft {@link holdDiagrams} dazu überall, wo Obsidian sie unter dem Host zeichnet, auch in Einbettungen, die es selbst liest.
+//   (3) Was danach noch entsteht (Renderer, andere Plugins), nimmt ein Beobachter am Host weg ({@link watchRemote}). Er läuft als Mikroaufgabe nach dem Einfügen und kommt in Chromium dem Laden zuvor (gemessen an `<img>`, `<video>`, `<audio>`,
+//       `source`, `srcset`), in WebKit (iPhone, iPad) nicht: dort zählen nur (1) und (2).
 //
 // Der Verbraucher entscheidet, was an der Stelle eines Netzbildes steht: {@link takeParkedAddress} gibt die geparkte Adresse her. Wer es übergeht, behält ein leeres Bild ({@link BLANK_IMAGE}).
 //
-// Grenzen: Belegt ist die Sperre am Rechner. In WebKit (iPhone, iPad) lud ein gewöhnliches Netzbild trotz (2) in 12 von 12 Läufen (Welle 50, Urteil 49; an einem Gerät nicht gemessen).
-// Außerdem gilt: (1) liest nur den Text dieser Notiz, nicht den einer eingebetteten. Steht dort `<video poster="https://…">`, ein Stil mit `url()` oder ein Bild-Markdown auf YouTube oder X, lädt es einmal, bevor (2) es wegnimmt.
+// Formeln bleiben Formeln: Was in ihnen lädt, nimmt ein Wächter an MathJax heraus, bevor es im Baum steht (`render-remote-math`). Nur wo er sich nicht aufstellen lässt, wird jede Formel mit einem Befehl Text.
+//
+// Grenzen: In WebKit lädt, was ein anderes Plugin beim Zeichnen selbst mit einer Netz-Adresse einsetzt (aus einem Zaun, den nur es versteht, oder aus eigenen Daten), und was in einer eingebetteten Datei steht, die weder Notiz noch Base ist (Canvas).
+// Auf Android gibt Obsidian Dateien aus dem Vault als `http://localhost/_capacitor_file_/…` her: Jedes eigene Bild gilt hier dann als Netzbild und fällt weg (gelesen und nachgestellt, nicht am Gerät gemessen; Urteil 92, treue-2). Der Wächter in code-kit kennt noch keinen eigenen Adressanfang.
 // `dom-guard` taugt hier nicht: Er ist für Modelltext, und sein zweiter Durchgang nimmt auch lokale Bildquellen weg.
+import { MarkdownPreviewRenderer, type MarkdownPostProcessor } from "obsidian";
 import { imageSourceKind } from "../kit/image-source";
-import { scanHtml, type HtmlTag } from "../kit/html-scan";
-import { findInlineCodeSpans } from "../kit/code-spans";
+import { BLANK_IMAGE, holdsParked, PARK_MARK, parkAddresses, parkedFrame, parkedRanges, restoreAddresses } from "../kit/parked-address";
 import { decodeEntities } from "../kit/decode-entities";
-import { listAllFences } from "../kit/fences";
-import { cssLoadsRemote, isLocalRef, LOADING_ATTRS, neutralizeRemoteResources, SRCSET_ATTRS } from "../kit/safe-markdown";
-import { neutralizeRemoteResourcesInTree } from "../kit/remote-resources";
+import { isLocalRef, mermaidLoadsRemote as mermaidMayLoad } from "../kit/safe-markdown";
+import { DEFAULT_DOM_LOCAL_SCHEMES, neutralizeRemoteResourcesInTree } from "../kit/remote-resources";
 
 const PARKED_PREFIX = "data-okit-remote-";
 
-const TAG_WINDOW = 256;
-const LINE_PREFIX = /^(?:[ \t]*>)*/;
-const LIST_MARKER = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
-const HTML_LINE = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?<[a-zA-Z/!?]/;
-const RAW_BLOCK = /<(\/?)(?:pre|script|style|textarea)(?=[\s/>]|$)/gi;
-const VIDEO_HOST = String.raw`\s*<?\s*(?:https?:)?\/\/(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|twitter\.com|x\.com)(?=[\/?#)>\s]|$)`;
-
-const indentOf = (text: string): number => (/^[ \t]*/.exec(text)?.[0] ?? '').replace(/\t/g, '    ').length;
 const firstUrl = (text: string): string => /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(text)?.[0] ?? text.slice(0, 200);
-/** `getUrl(` oder `curl(` sind andere Namen und laden nichts; ein Bindestrich davor zählt als Grenze (`-webkit-image-set(`). */
-const cssRemote = (value: string): boolean => cssLoadsRemote(decodeEntities(value, 'html').replace(/([a-z0-9_])(?:url|src|image-set)\(/gi, '$1('), false);
+/** Was Obsidians Zeichner aus dem Text eines Diagramms liest: Zeichen dürfen dort auch als `#92;` oder `#amp;` stehen. */
+const diagramText = (source: string): string => decodeEntities(source.replace(/#(\w{1,32});/g, (_, name: string) => (/^\d+$/.test(name) ? `&#${name};` : `&${name};`)), 'html');
 
-/** Die Marke, die bei `at` beginnt; `null`, wenn dort keine steht. Das Fenster wächst mit der Marke; ist das Budget für lange Marken verbraucht, `'over'`. */
-function tagAt(text: string, at: number, budget: { left: number }): { tag: HtmlTag; source: string } | 'over' | null {
-  for (let width = TAG_WINDOW; ; width *= 4) {
-    if (width > TAG_WINDOW * 16 && (budget.left -= width) < 0) return 'over';
-    const part = text.slice(at, at + width);
-    const tag = scanHtml(part).tags[0];
-    if (tag !== undefined && !tag.closed && at + width < text.length) continue;
-    return tag === undefined || tag.from !== 0 ? null : { tag, source: part.slice(0, tag.to) };
-  }
+/** Könnte das Diagramm beim Zeichnen etwas laden? Die Prüfung aus code-kit; im Zweifel ja. Eine Adresse, die nur als Text oder hinter `click` steht, zählt nicht, solange nichts im Diagramm ein Bild aufnimmt. `body` ist der Text des Codeblocks.
+ *  `guardedMath` nur, wenn der Wächter an MathJax steht (`guardMath`) und bis nach dem Zeichnen bleibt: Dann zählt ein Befehl in einer Formel nicht. Ohne die Angabe zählt jeder. */
+export function mermaidLoadsRemote(body: string, opts: { guardedMath?: boolean } = {}): boolean {
+  return mermaidMayLoad(body, { links: true, guardedMath: opts.guardedMath === true });
 }
 
-/** Lädt die Marke etwas aus dem Netz? Beim `<a>` zählt sein Ziel nicht (es braucht einen Klick), ein `style` daran schon. */
-function tagLoads(tag: HtmlTag, source: string): boolean {
-  if (tag.closing) return false;
-  const link = tag.name === 'a' || tag.name === 'area';
-  if (tag.attributes.some((a) => cssRemote(a.value))) return true;
-  if (link) return false;
-  if (tag.name === 'style') return true;
-  const remote = (value: string): boolean => !isLocalRef(decodeEntities(value, 'html'), false);
-  return tag.attributes.some((a) =>
-    (LOADING_ATTRS.has(a.name) && remote(a.value)) ||
-    (SRCSET_ATTRS.has(a.name) && a.value.split(/[\s,]+/).some((t) => t !== '' && remote(t))) ||
-    ((a.name === 'href' || a.name === 'xlink:href') && remote(a.value))) || neutralizeRemoteResources(source) !== source;
-}
+/** Was mit einer Netz-Adresse in derselben Notiz laden könnte: ein Bild (nicht `![[…]]`), eine HTML-Marke, ein Diagramm, ein Formelbefehl. Ein Link allein lädt nichts. */
+const MAY_LOAD = /mermaid|!\[(?!\[[^[\]\n]*\]\](?![([]))|<[a-z][\w-]*[\s/>]|\\[a-z]/i;
+/** Worin eine Adresse stehen kann, ohne dass der Text eine zeigt: eine Marke (JSON im Symbol eines Callouts), ein Diagramm (YAML), eine Base (sie holt die Adresse aus anderen Notizen), ein Zaun, dessen Sprache verschlüsselt ist (`mer&#109;aid`). */
+const MAY_HIDE = /<[a-z][\w-]*[\s/>]|(?:`{3}|~{3})[^\n]*(?:[&\\]|mermaid|base)/i;
 
-/** Elemente, deren Adresse der Verbraucher zu einem Hinweis mit Link machen kann ({@link takeParkedAddress}). */
-const PARKABLE = new Set(['img', 'video', 'audio', 'source']);
-
-/** Die Marke mit geparkter Netz-Adresse (`data-okit-remote-src` bzw. `-poster`); `null`, wenn sie danach noch etwas lädt oder nicht so eindeutig ist, dass man sie umschreiben darf. */
-function parked(tag: HtmlTag, source: string): string | null {
-  if (!tag.closed || !PARKABLE.has(tag.name) || source.indexOf('<', 1) !== -1) return null;
-  const remote = (value: string): boolean => imageSourceKind(decodeEntities(value, 'html')) === 'remote';
-  let out = `<${tag.name}`;
-  let src = '';
-  let ownSrc = false;
-  for (const a of tag.attributes) {
-    const raw = a.from === a.to ? '' : `=${source.slice(a.from, a.to)}`;
-    if (a.name === 'srcset') {
-      src ||= a.value.split(/[\s,]+/).find(remote) ?? '';
-      if (src === '') out += ` ${a.name}${raw}`;
-    } else if ((a.name === 'src' || a.name === 'poster') && remote(a.value)) out += ` ${PARKED_PREFIX}${a.name}${raw}`;
-    else {
-      ownSrc ||= a.name === 'src';
-      out += ` ${a.name}${raw}`;
-    }
-  }
-  if (src !== '' && !out.includes(` ${PARKED_PREFIX}src=`)) out += ` ${PARKED_PREFIX}src="${src.replace(/"/g, '&quot;')}"`;
-  // Ohne Quelle meldet ein Bild nie `load` (siehe `BLANK_IMAGE`).
-  if (tag.name === 'img' && !ownSrc) out += ` src="${BLANK_IMAGE}"`;
-  out += tag.selfClosing ? ' />' : '>';
-  const after = scanHtml(out).tags[0];
-  return after === undefined || tagLoads(after, out) ? null : out;
-}
-
-/** Die Stellen aller ladenden Marken in `text`, jedes `<` für sich gelesen (eine nie geschlossene Quote verschluckt so keine folgende Marke). Was zu teuer zu lesen ist, gilt als ladend. */
-function loadingTags(text: string): { at: number; source: string; tag?: HtmlTag }[] {
-  const out: { at: number; source: string; tag?: HtmlTag }[] = [];
-  const budget = { left: 4 * text.length + 1_000_000 };
-  for (const m of text.matchAll(/<(?=[a-zA-Z])/g)) {
-    const hit = tagAt(text, m.index, budget);
-    if (hit === 'over') out.push({ at: m.index, source: text.slice(m.index, m.index + 200) });
-    else if (hit !== null && tagLoads(hit.tag, hit.source)) out.push({ at: m.index, source: hit.source, tag: hit.tag });
-  }
-  return out;
-}
-
-/** Lädt der Mermaid-Block wirklich? Bildform `img:`, Bild-Markdown, HTML-Marke, `url()` oder `@import`; eine Adresse in Knotentext, Kommentar, `click` oder Titel lädt nicht. */
-export function mermaidLoadsRemote(body: string): boolean {
-  for (const m of body.matchAll(/\bimg["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^\s,}]+))/gi)) {
-    if (!isLocalRef(m[1] ?? m[2] ?? m[3] ?? '', false)) return true;
-  }
-  return /!\[[^\]\n]*\]\(\s*<?\s*(?:https?:)?\/\//i.test(body) || cssRemote(body) || loadingTags(body).length > 0;
-}
-
-/** Zeilen, die Code sind und wörtlich bleiben: Zäune (auch in Liste und Zitat) und eingerückte Blöcke. In einem HTML-Block ist nichts davon Code. Mermaid-Zäune, die laden, werden hier zu `text`. */
-function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) => void): { code: Set<number>; html: Set<number> } {
-  const code = new Set<number>();
-  const html = new Set<number>();
-  const fences = new Map(listAllFences(markdown).map((f) => [f.openLine, f]));
-  let inHtml = false;
-  let raw = 0;
-  let afterBlank = true;
-  let inIndented = false;
-  let listColumn = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const rest = line.replace(LINE_PREFIX, '').replace(/\r$/, '');
-    if (rest.trim() === '') {
-      inHtml = false;
-      afterBlank = true;
-      if (raw > 0) html.add(i);
-      continue;
-    }
-    const fence = fences.get(i);
-    // Ein ladender Mermaid-Block wird auch dann still gelegt, wenn er scheinbar in einem HTML-Block steht: die Absatzregeln hier sind gröber als die von Obsidian.
-    if (fence !== undefined && /^mermaid(?![\w-])/.test(fence.lang) && mermaidLoadsRemote(fence.body)) {
-      lines[i] = line.replace(/mermaid/i, 'text');
-      onRemoved(firstUrl(fence.body));
-    }
-    if (fence !== undefined && !inHtml && raw === 0) {
-      for (let k = i; k <= fence.closeLine; k++) code.add(k);
-      i = fence.closeLine;
-      afterBlank = true; // nach Zaun und Überschrift darf ein eingerückter Block ohne Leerzeile folgen
-      continue;
-    }
-    const indent = indentOf(/^[ \t]*>/.test(line) ? rest.replace(/^ /, '') : rest); // hinter `>` gehört ein Leerzeichen zum Zitat
-    if (!inHtml && raw === 0 && (afterBlank || inIndented) && indent >= listColumn + 4) {
-      code.add(i);
-      inIndented = true;
-      afterBlank = false;
-      continue;
-    }
-    inIndented = false;
-    const marker = LIST_MARKER.exec(rest)?.[0] ?? (/^\[\^[^\]]+\]:/.test(rest) ? '    ' : undefined); // eine Fußnote rückt ihre Absätze wie ein Listenpunkt ein
-    if (marker !== undefined) listColumn = Math.max(listColumn, marker.length);
-    else if (indent === 0 && afterBlank) listColumn = 0;
-    afterBlank = /^#{1,6}[ \t]/.test(rest);
-    if (HTML_LINE.test(line)) inHtml = true;
-    if (inHtml || raw > 0) html.add(i);
-    for (const m of line.matchAll(RAW_BLOCK)) raw = m[1] === '/' ? Math.max(0, raw - 1) : raw + 1;
-  }
-  return { code, html };
-}
-
-/** Zahl der `$`-Läufe ohne `\\` davor (ohne Lookbehind, iOS vor 16.4 kennt keinen). */
-const dollarRuns = (text: string): number => text.replace(/\\\$/g, ' ').match(/\$+/g)?.length ?? 0;
-
-/** Die Code-Spannen einer Textzeile. Je Zeile gelesen: eine Spanne über Zeilen gilt als Text. */
-function spansOf(line: string): { start: number; end: number }[] {
-  const table = /^(?:[ \t]*>)*[ \t]*\|/.test(line);
-  return findInlineCodeSpans(line).filter((s) => !table || !line.slice(s.start, s.end).replace(/\\\|/g, '').includes('|'));
-}
-
-const normalizedLabel = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** Ein Stück Text ohne Code-Zeilen: ladende Marken werden geparkt oder verlieren ihr `<`, Bild-Markdown auf Video-Seiten sein `!`. */
-function disarmProse(lines: string[], htmlLines: ReadonlySet<number>, offset: number, labels: ReadonlySet<string>, onRemoved: (ref: string) => void): string[] {
-  const text = lines.join('\n');
-  // Nur zum Lesen: das `>` am Zeilenanfang schließt im Zitat keine Marke. Gleiche Länge, also gleiche Stellen.
-  const seen = lines.map((l) => l.replace(LINE_PREFIX, (p) => p.replace(/>/g, ' '))).join('\n');
-  // Ein Backtick in einer Marke (`title="`"`) öffnet keine Code-Spanne; dann zählt im ganzen Stück keine.
-  const budget = { left: 4 * text.length + 1_000_000 };
-  const tagHoldsBacktick = text.includes('`') && Array.from(seen.matchAll(/<(?=[a-zA-Z])/g)).some((m) => {
-    const hit = tagAt(seen, m.index, budget);
-    return hit === 'over' || (hit !== null && hit.tag.closed && hit.source.includes('`'));
-  });
-  const spans: { start: number; end: number }[] = [];
-  let at = 0;
-  lines.forEach((line, i) => {
-    if (!tagHoldsBacktick && !htmlLines.has(offset + i)) for (const s of spansOf(line)) spans.push({ start: at + s.start, end: at + s.end });
-    at += line.length + 1;
-  });
-  const inCode = (pos: number): boolean => {
-    let low = 0; // Spannen sind geordnet und überlappen nicht
-    for (let high = spans.length; low < high;) {
-      const mid = (low + high) >> 1;
-      if ((spans[mid]?.end ?? 0) <= pos) low = mid + 1;
-      else high = mid;
-    }
-    return pos >= (spans[low]?.start ?? Infinity);
-  };
-  const edits: { at: number; remove: number; insert: string }[] = [];
-  const parkedRanges: { from: number; to: number }[] = [];
-  for (const hit of loadingTags(seen)) {
-    if (inCode(hit.at)) continue;
-    const rewritten = hit.tag === undefined || text.slice(hit.at, hit.at + hit.source.length) !== hit.source ? null : parked(hit.tag, hit.source);
-    if (rewritten !== null) {
-      // Keine Meldung hier: die Adresse steht noch im Baum, der Verbraucher nennt sie.
-      edits.push({ at: hit.at, remove: hit.source.length, insert: rewritten });
-      parkedRanges.push({ from: hit.at, to: hit.at + hit.source.length });
-      continue;
-    }
-    edits.push({ at: hit.at, remove: 1, insert: '&lt;' });
-    onRemoved(firstUrl(hit.source));
-  }
-  let range = 0;
-  const strip = (at: number): void => {
-    while ((parkedRanges[range]?.to ?? Infinity) <= at) range++;
-    if (inCode(at) || at >= (parkedRanges[range]?.from ?? Infinity)) return;
-    edits.push({ at, remove: 1, insert: '' });
-    onRemoved(firstUrl(text.slice(at, at + TAG_WINDOW * 16)));
-  };
-  for (const m of text.matchAll(new RegExp(String.raw`!(?=\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\(${VIDEO_HOST})`, 'gi'))) strip(m.index);
-  if (labels.size > 0) {
-    range = 0;
-    for (const m of text.matchAll(/!(?=\[([^[\]\n]*)\](?:\[([^[\]\n]*)\]|(?![([])))/g)) {
-      if (labels.has(normalizedLabel(m[2] || (m[1] ?? '')))) strip(m.index);
-    }
-  }
-  let out = '';
-  let done = 0;
-  for (const e of edits.sort((a, b) => a.at - b.at)) {
-    out += text.slice(done, e.at) + e.insert;
-    done = e.at + e.remove;
-  }
-  return (out + text.slice(done)).split('\n');
-}
-
-/** Legt im Text still, was beim Zeichnen lädt (Schicht 1, siehe Kopf). `onRemoved` bekommt jede Adresse, die danach nirgends mehr steht; `onFormulas` läuft, wenn die Formeln der Notiz als Quelltext stehen bleiben. */
-export function disarmCreationLoads(markdown: string, onRemoved: (ref: string) => void, onFormulas: () => void): string {
-  const lines = markdown.split('\n');
-  const { code, html } = codeLines(lines, markdown, onRemoved);
-  // Referenz-Definitionen, die auf eine Video-Seite zeigen.
-  const definition = new RegExp(String.raw`^(?:[ \t]*>)*[ \t]*\[([^\]\n]+)\]:${VIDEO_HOST}`, 'i');
-  const labels = new Set<string>();
-  for (const line of lines) {
-    const label = definition.exec(line)?.[1];
-    if (label !== undefined) labels.add(normalizedLabel(label));
-  }
-  // Neue Liste statt `splice(…, ...rows)`: die Argumentliste eines Aufrufs ist begrenzt (ab etwa 125.000 Zeilen ein Wurf).
-  const out: string[] = [];
-  for (let i = 0; i < lines.length;) {
-    if (code.has(i)) {
-      out.push(lines[i] ?? '');
-      i++;
-      continue;
-    }
-    let end = i;
-    while (end < lines.length && !code.has(end)) end++;
-    for (const row of disarmProse(lines.slice(i, end), html, i, labels, onRemoved)) out.push(row);
-    i = end;
-  }
-  return disarmFormulas(out, onFormulas);
-}
-
-/**
- * MathJax lädt aus der Formel selbst. Alles oder nichts, wie `safe-markdown`: gibt es einen Auslöser (dessen Urteil, an `$x$` abgelesen) und dazu `url()` oder `mmlToken`, wird jedes `$` zu `＄` (nur `\newcommand` & Co. kostet keine Formeln).
- * Code zählt nicht. Eine Code-Spanne hinter einer offenen Formel (ungerade Zahl von `$`- oder `$$`-Läufen im Absatz davor) ist keine.
- */
-function disarmFormulas(lines: string[], onDisarmed: () => void): string {
-  const { code } = codeLines([...lines], lines.join('\n'), () => {});
-  let open = false;
-  const parts = lines.map((line, i) => {
-    if (code.has(i) || line.trim() === '') {
-      open = false;
-      return [{ text: line, code: code.has(i) }];
-    }
-    const out: { text: string; code: boolean }[] = [];
-    let done = 0;
-    for (const span of spansOf(line)) {
-      const before = line.slice(done, span.start);
-      for (let n = dollarRuns(before); n > 0; n--) open = !open;
-      out.push({ text: before, code: false }, { text: line.slice(span.start, span.end), code: !open });
-      done = span.end;
-    }
-    const tail = line.slice(done);
-    for (let n = dollarRuns(tail); n > 0; n--) open = !open;
-    out.push({ text: tail, code: false });
-    return out;
-  });
-  const prose = parts.map((p) => p.filter((x) => !x.code).map((x) => x.text).join(' ')).join('\n').split('\u0000').join('');
-  const loads = (/mmlToken/.test(prose) || cssRemote(prose)) && !neutralizeRemoteResources(`$x$\n\n${prose}`).startsWith('$');
-  if (!loads || !prose.includes('$')) return lines.join('\n');
-  onDisarmed();
-  return parts.map((p) => p.map((x) => (x.code ? x.text : x.text.replace(/\$/g, '\uFF04'))).join('')).join('\n');
-}
+/** Lädt beim Zeichnen von `markdown` womöglich etwas aus dem Netz? Im Zweifel ja: Danach entscheidet sich, ob Obsidian eine Einbettung ohne Aufsicht zeichnen darf. Eingebettete Notizen zählen nicht mit. */
+export const mayLoadRemote = (markdown: string): boolean => MAY_HIDE.test(markdown) || (MAY_LOAD.test(markdown) && parkAddresses(markdown) !== markdown);
 
 const PARKED_SLOTS: ReadonlyArray<readonly [selector: string, attr: 'src' | 'poster']> = [['img, video, audio, video source, audio source', 'src'], ['video', 'poster']];
 
-/** Ein Pixel als Ersatzquelle eines Bildes: ohne Quelle meldet es nie `load`, und Obsidians Zeichner wartet bis zur Frist (gemessen 2026-12-23: `render.timeout` 10 s). */
-export const BLANK_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+/** Nimmt die Ersatzadressen aus dem Text unter `root`, auch wo ein Plugin eine Adresse auf mehrere Elemente verteilt hat. */
+function restoreText(root: Element): void {
+  const nodes: Text[] = [];
+  const collect = (node: Node): void => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 3) nodes.push(child as Text);
+      else if (child.nodeType === 8) (child as Comment).data = restoreAddresses((child as Comment).data);
+      else collect(child);
+    }
+  };
+  collect(root);
+  const ranges = parkedRanges(nodes.map((n) => n.data).join(''));
+  let start = 0;
+  let k = 0;
+  for (const node of nodes) {
+    const end = start + node.data.length;
+    let kept = '';
+    let at = start;
+    for (; k < ranges.length; k++) {
+      const { from, to } = ranges[k] ?? { from: Infinity, to: Infinity };
+      if (from >= end) break;
+      if (from > at) kept += node.data.slice(at - start, from - start);
+      at = Math.min(to, end);
+      if (to > end) break;
+    }
+    const whole = kept + node.data.slice(at - start);
+    start = end;
+    if (whole !== node.data) node.data = whole;
+  }
+}
+
+/** Attribute, die mit einer Netz-Adresse nichts laden (CSS darunter hat {@link blockRemote} schon gelesen). Nur hier und in {@link revive} kommt sie zurück: Eine Liste der ladenden wäre nie vollständig (`srcdoc`). */
+const CALM_ATTR = /^(?:alt|title|id|class|name|label|value|placeholder|summary|abbr|cite|datetime|lang|xmlns(?::.*)?|aria-.*|data-.*|style|fill|stroke|mask|filter|clip-path|cursor|marker(?:-.*)?)$/i;
+
+/** Der Wert von `name` mit den Adressen der Notiz; `null`, wenn er damit laden würde. */
+function revive(el: Element, name: string, value: string): string | null {
+  const whole = restoreAddresses(value);
+  if (CALM_ATTR.test(name)) return whole;
+  if (/^(?:xlink:)?href$/i.test(name) && /^(?:a|area)$/i.test(el.localName)) return whole;
+  if (/^src$/i.test(name) && /^(?:span|div)$/i.test(el.localName)) return whole; // das Ziel einer Einbettung
+  return /^\s*data:image\//i.test(whole) && !/^srcset$/i.test(name) ? whole : null;
+}
+
+/** In einer Marke mit einer verirrten Quote zerfällt die tote Adresse in Attributnamen. */
+const PARKED_AS_NAME = new RegExp(`999\\.999\\.999\\.999|99999999999|^${PARK_MARK}$`);
+
+/** Überall steht wieder die Adresse der Notiz. Was damit noch laden würde, nimmt vorher {@link blockRemote} weg, und was der nicht kennt, verliert sein Attribut. `onRemoved` nennt beides, `onFrame` läuft je Rahmen, der dabei wegfiel. */
+export function settleRemote(root: HTMLElement, onRemoved: (ref: string) => void, onFrame: () => void = () => undefined): void {
+  blockRemote(root, onRemoved, onFrame);
+  if (!root.outerHTML.includes(PARK_MARK) && !holdsParked(root.textContent ?? '')) return;
+  restoreText(root);
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    for (const name of el.getAttributeNames()) {
+      if (PARKED_AS_NAME.test(name)) el.removeAttribute(name);
+      const value = el.getAttribute(name) ?? '';
+      if (!holdsParked(value)) continue;
+      const whole = revive(el, name, value);
+      if (whole !== null) el.setAttribute(name, whole);
+      else {
+        el.removeAttribute(name);
+        onRemoved(firstUrl(restoreAddresses(value)));
+      }
+    }
+  }
+  // Mit den Adressen der Notiz noch einmal, in derselben Aufgabe: Was erst ohne die tote Stelle etwas lädt, hat der erste Durchgang nicht gesehen.
+  blockRemote(root, onRemoved, onFrame);
+}
+
+/** Ohne den Wächter an MathJax (`render-remote-math`): Jede Formel mit einem Befehl wird Quelltext, denn auch ein harmloser Name kann umgedeutet sein (`\def\href…` aus einer früheren Notiz). Obsidian liest das `innerHTML`, deshalb zählt auch, was in Marken darin steht. */
+function formulasToSource(root: Element): boolean {
+  let shown = false;
+  for (const el of Array.from(root.querySelectorAll('.math:not(.is-loaded)'))) {
+    const source = restoreAddresses(el.textContent ?? '');
+    if (el.children.length === 0 && !source.includes('\\')) continue;
+    const mark = el.classList.contains('math-block') ? '$$' : '$';
+    el.removeAttribute('class');
+    el.textContent = `${mark}${source}${mark}`;
+    shown = true;
+  }
+  return shown;
+}
+/** Ein Diagramm setzt `$$…$$` und jeden Knoten der Klasse `math` als Formel. Mit einem Befehl darin darf es nur unter dem Wächter an MathJax gezeichnet werden (`guardMath`). */
+export const diagramHasCommand = (source: string): boolean => /\$|math/i.test(diagramText(source)) && diagramText(source).includes('\\');
+
+const ICON = '--callout-icon';
+/** Was Obsidian als Symbol eines Callouts liest (1.16.2): in einfachen Anführungszeichen, als JSON oder unverändert. */
+function iconSource(value: string): string {
+  const text = restoreAddresses(value).trim();
+  if (text.startsWith("'") && text.endsWith("'")) return text.slice(1, -1).replace(/\\'/g, "'");
+  if (!text.startsWith('"')) return text;
+  try {
+    const read: unknown = JSON.parse(text);
+    return typeof read === 'string' ? read : text;
+  } catch {
+    return text;
+  }
+}
+/** Ein gezeichnetes Symbol braucht keine Verweise. Was einen trägt oder verschlüsselt ist, wird nicht weiter gedeutet. */
+const ICON_RISK = /href|src|url|style|import|image-set|cross-fade|[\\&]/i;
+const iconLoads = (value: string): boolean => { const icon = iconSource(value); return icon.startsWith('<svg') && ICON_RISK.test(icon); };
+
+/** Obsidian baut aus dem Symbol eines Callouts nach diesem Blick ein echtes SVG. Eines, das etwas laden könnte, fällt weg; dann steht dort das Symbol des Themas. */
+function settleIcons(root: Element): void {
+  for (const el of Array.from(root.querySelectorAll('[data-callout-icon]'))) if (iconLoads(el.getAttribute('data-callout-icon') ?? '')) el.removeAttribute('data-callout-icon');
+  // Die Eigenschaft vererbt sich, sie kann an jedem Element stehen.
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>('[style*="callout" i]'))) if (iconLoads(el.style.getPropertyValue(ICON))) el.style.removeProperty(ICON);
+  for (const el of Array.from(root.querySelectorAll('style'))) if (/callout-icon/i.test(el.textContent ?? '') && ICON_RISK.test(el.textContent ?? '')) el.remove();
+}
+
+/** Was der erste Blick verändert hat. */
+export interface Settled {
+  /** So viele Diagramme wurden Text. */
+  diagrams: number;
+  /** So viele Bases-Ansichten zeigen keine Titelbilder. */
+  covers: number;
+  /** So viele Rahmen (`iframe`) wurden ein Link oder ein Hinweis. */
+  frames: number;
+  /** Formeln stehen als Quelltext da. */
+  mathAsSource: boolean;
+}
+export interface SettleOptions {
+  /** Steht der Wächter an MathJax? Ohne ihn wird jede Formel mit einem Befehl Quelltext. */
+  mathGuarded: boolean;
+  /** Der Text einer Base ohne Titelbilder aus dem Netz, `null`, wenn sie keine zeigt (`render-remote-bases`). */
+  withoutCovers: (base: string) => { text: string; views: number } | null;
+}
+
+/** Der erste Blick auf den Baum, den Obsidian gerade gebaut hat (Schritt 2, siehe Kopf). Danach steht jede Adresse wieder da, und nichts davon lädt. */
+export function settleBuilt(root: HTMLElement, opts: SettleOptions, onRemoved: (ref: string) => void): Settled {
+  const mathAsSource = !opts.mathGuarded && formulasToSource(root);
+  let diagrams = 0;
+  for (const code of Array.from(root.querySelectorAll('code.language-mermaid'))) {
+    const source = restoreAddresses(code.textContent ?? '');
+    if (!mermaidLoadsRemote(source, { guardedMath: opts.mathGuarded }) && (opts.mathGuarded || !diagramHasCommand(source))) continue;
+    code.classList.replace('language-mermaid', 'language-text');
+    onRemoved(firstUrl(source));
+    diagrams++;
+  }
+  let covers = 0;
+  for (const code of Array.from(root.querySelectorAll('code.language-base'))) {
+    const less = opts.withoutCovers(restoreAddresses(code.textContent ?? ''));
+    if (less === null) continue;
+    code.textContent = less.text;
+    covers += less.views;
+  }
+  settleIcons(root);
+  let frames = 0;
+  for (const frame of Array.from(root.querySelectorAll('iframe'))) {
+    const address = parkedFrame(frame.getAttribute('src') ?? '');
+    if (address === null) continue;
+    frames++;
+    // Ohne lesbare Netz-Adresse (`data:`, eine Datei) sieht der Leser wenigstens, dass hier etwas fehlt.
+    const note = address === '' ? '[iframe]' : createEl('a', { cls: 'external-link', href: address, text: address });
+    if (frame.closest('p') !== null) frame.replaceWith(note);
+    else {
+      const line = createEl('p');
+      line.append(note);
+      frame.replaceWith(line);
+    }
+    if (address !== '') onRemoved(address);
+  }
+  settleRemote(root, onRemoved, () => { frames++; });
+  return { diagrams, covers, frames, mathAsSource };
+}
 
 /** Ein Bild ohne eigene Quelle in einem `<picture>`, dessen Quellen alle aus dem Netz kommen: Die Adresse wandert an das Bild, es bekommt den Platzhalter. Sonst wartet Obsidian in einer eingebetteten Notiz auf das `load`
  *  eines Bildes, dem gerade die Quelle genommen wurde (gemessen 2026-12-24, Obsidian 1.16.2: 10 s bis zur Frist, ohne die Sperre nicht). */
@@ -317,14 +232,26 @@ function parkPictures(root: Element): void {
   }
 }
 
+/** Führt die Adresse sicher nicht ins Netz? Dieselbe Frage, die {@link neutralizeRemoteResourcesInTree} stellt. */
+const isOwn = (address: string): boolean => isLocalRef(address, false, false, DEFAULT_DOM_LOCAL_SCHEMES);
+
 /** Netz-Adressen der Medien unter `root` nach `data-okit-remote-*` legen, den Rest der Fernquellen entfernt das Kit. */
-function blockRemote(root: Element, onRemoved: (ref: string) => void): void {
+function blockRemote(root: Element, onRemoved: (ref: string) => void, onFrame: () => void): void {
   for (const [selector, attr] of PARKED_SLOTS) {
     for (const el of [root, ...Array.from(root.querySelectorAll(selector))]) {
       if (!el.matches(selector)) continue;
       const image = el.tagName === 'IMG';
       const set = image ? (el.getAttribute('srcset') ?? '') : '';
       const own = el.getAttribute(attr) ?? '';
+      // Ein eigenes Bild, das nur im `srcset` eine Netz-Adresse nennt, bleibt mit seiner Quelle stehen (Urteil 49, fern-6).
+      if (set !== '' && own !== '' && isOwn(own)) {
+        const foreign = set.split(/[\s,]+/).find((t) => !isOwn(t));
+        if (foreign !== undefined) {
+          el.removeAttribute('srcset');
+          onRemoved(restoreAddresses(foreign));
+        }
+        continue;
+      }
       const value = imageSourceKind(own) === 'remote' ? own : (set.split(/[\s,]+/).find((t) => imageSourceKind(t) === 'remote') ?? '');
       if (value === '') continue;
       el.setAttribute(`${PARKED_PREFIX}${attr}`, value);
@@ -335,21 +262,54 @@ function blockRemote(root: Element, onRemoved: (ref: string) => void): void {
     }
   }
   parkPictures(root);
-  for (const r of neutralizeRemoteResourcesInTree(root).removed) onRemoved(r.ref);
+  for (const r of neutralizeRemoteResourcesInTree(root).removed) {
+    onRemoved(restoreAddresses(r.ref));
+    if (r.tag === 'iframe') onFrame();
+  }
 }
 
-/** Die geparkte Netz-Adresse eines Mediums (`null` ohne); das Merk-Attribut ist danach weg. */
+/** Die geparkte Netz-Adresse eines Mediums (`null` ohne), wie die Notiz sie schreibt; das Merk-Attribut ist danach weg. */
 export function takeParkedAddress(el: Element, attr: "src" | "poster" = "src"): string | null {
   const parked = el.getAttribute(`${PARKED_PREFIX}${attr}`);
   el.removeAttribute(`${PARKED_PREFIX}${attr}`);
   return parked;
 }
 
-/** Schicht 2: nimmt unter `host` jede Netz-Adresse weg, sobald sie dort steht, auch eine später gesetzte. Die Rückgabe meldet den Beobachter ab. */
-export function watchRemote(host: HTMLElement, onRemoved: (ref: string) => void): () => void {
+export interface DiagramGuard {
+  /** So viele Diagramme zeichnet Obsidian in der Notiz selbst, ohne die eingebetteten; `null`, solange der Baum nicht steht. */
+  drawable(): number | null;
+  stop(): void;
+}
+
+/**
+ * Diagramme am gebauten Baum: Ein Diagramm lädt schon beim Zeichnen, außerhalb jedes Baums, den {@link watchRemote} sieht. Obsidian zeichnet jedes `code.language-mermaid` (gelesen an 1.12.4 und 1.16.2), gleich woher es stammt.
+ * Dieser Nachbearbeiter läuft davor, auch in eingebetteten Notizen, und macht aus einem, das laden könnte, einen Codeblock.
+ * Nachbearbeiter gelten für die ganze App: Ein Element, das schon anderswo im Dokument hängt, bleibt unberührt. Ein Stück, das noch nirgends hängt, zählt mit:
+ * Obsidian bearbeitet jeden neuen Abschnitt einer Einbettung, bevor er in den Baum kommt. Zeichnet es währenddessen eine offene Notiz neu, steht dort ein ladendes Diagramm bis zum nächsten Zeichnen als Code.
+ * `mathGuarded` sagt je Aufruf, ob der Wächter an MathJax gerade steht: Er wird erst nach der Anmeldung dieses Nachbearbeiters aufgestellt.
+ */
+export function holdDiagrams(host: HTMLElement, onRemoved: (ref: string) => void, mathGuarded: () => boolean = () => false): DiagramGuard {
+  let left: number | null = null;
+  const first: MarkdownPostProcessor = (el) => {
+    if (el !== host && el.isConnected && !host.contains(el)) return;
+    let kept = 0;
+    for (const code of Array.from(el.querySelectorAll("code.language-mermaid"))) {
+      const source = restoreAddresses(code.textContent ?? "");
+      if (!mermaidLoadsRemote(source, { guardedMath: mathGuarded() })) { kept++; continue; }
+      code.classList.replace("language-mermaid", "language-text");
+      onRemoved(firstUrl(source));
+    }
+    if (el === host) left = kept;
+  };
+  MarkdownPreviewRenderer.registerPostProcessor(first, Number.NEGATIVE_INFINITY);
+  return { drawable: () => left, stop: () => { MarkdownPreviewRenderer.unregisterPostProcessor(first); } };
+}
+
+/** Schritt 3: nimmt unter `host` jede Netz-Adresse weg, sobald sie dort steht, auch eine später gesetzte. `onFrame` läuft je weggenommenem Rahmen. Die Rückgabe meldet den Beobachter ab. */
+export function watchRemote(host: HTMLElement, onRemoved: (ref: string) => void, onFrame: () => void = () => undefined): () => void {
   const clean = (el: Element): void => {
     try {
-      blockRemote(el, onRemoved);
+      blockRemote(el, onRemoved, onFrame);
     } catch {
       // Lieber ein fehlender Block als eine Anfrage; der Host selbst bleibt, leer.
       if (el === host) host.replaceChildren();

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.148.1, src/ts/pure/plan-tiles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.153.0, src/ts/pure/plan-tiles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Fit content onto pages: shrink it onto one page as long as its text stays readable, else scale to the smallest readable size and cut
  *  it into overlapping tiles. `contentW`/`contentH` are content units, `pageW`/`pageH`/`overlap` page units, `fontPx` the text size in the
  *  content and `minFontPx` the smallest one wanted on the page. Never enlarges.

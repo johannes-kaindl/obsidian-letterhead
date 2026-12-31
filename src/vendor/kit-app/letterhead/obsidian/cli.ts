@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/letterhead/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Letterhead at the Obsidian CLI (contract: code-kit `cli-contract`, registration: obsidian-kit `cli-actions`). Each action translates only: the export
  *  and the frontmatter insert are the functions the palette commands run (`LetterheadApp.exportNote`, `addLetterFields`), a dry run plans with the
  *  same file name, output target and field list. The answers are English and do not go through the plugin's i18n. Every action takes one note: the
@@ -7,6 +7,7 @@ import type { Plugin, TFile } from "obsidian";
 import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliCount, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { cliAttachmentPathRefusal, cliDestinationName, cliShareRefusal } from "../../../kit-obsidian/cli-export";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
 import { errorMessage } from "../../../kit/error-message";
 import { normInfozeile, normSprache, normStil } from "../core/frontmatter";
 import type { ExportWay, LetterExport, LetterFields, LetterheadApp, PdfEngine } from "./app";
@@ -118,11 +119,17 @@ async function runExport(app: LetterheadApp, way: ExportWay, call: CliCall): Pro
 }
 
 async function plannedFields(app: LetterheadApp, file: TFile): Promise<string[]> {
+  let planned: string[];
   try {
-    return await app.plannedLetterFields(file);
+    planned = await app.plannedLetterFields(file);
   } catch (e) {
     throw new CliActionError("refused", `the frontmatter of ${file.path} cannot be read (${errorMessage(e).replace(/\s+/g, " ")}); nothing was written`, "Repair the block in the note first.");
   }
+  // Writing such a file back would lose its umlauts. The dry run has to say so too, or it promises fields that never arrive.
+  if (planned.length > 0 && await readUtf8(app.app, file) === null) {
+    throw new CliActionError("refused", `${file.path} is not saved as UTF-8; nothing was written`, "Save the note as UTF-8 first.");
+  }
+  return planned;
 }
 
 function insertOutcome(path: string, added: string[], preview: boolean): CliOutcome {
@@ -153,7 +160,7 @@ const WRITES_PDF = {
   state: "output_place",
 };
 
-const NEVER_REPLACES = "Never replaces a file: a taken name gets the next number. Refused while the output destination is \"Share / open in another app\". An https image in the text is fetched from the net.";
+const NEVER_REPLACES = "Never replaces a file: a taken name gets the next number. Refused while the output destination is \"Share / open in another app\". What the text embeds from the net (images, web pages, videos) may be loaded while the letter is drawn, as in reading view.";
 
 function exportAction(app: LetterheadApp, name: string, way: ExportWay, description: string): CliAction {
   return {
@@ -247,7 +254,7 @@ export function letterheadCliActions(app: LetterheadApp): CliAction[] {
       "Export one note (path= or file=) as a letter PDF with the vector engine and its fixed DIN layout, like the command \"Export letter as PDF (vector, fixed DIN layout)\"."),
     {
       name: "insert-frontmatter",
-      description: "Add the letter fields one note (path= or file=) does not have yet to its frontmatter, with the keys of the letter language of the settings; fields that are there keep their value. Obsidian writes the whole frontmatter block anew: the values stay, a YAML comment in the block is lost.",
+      description: "Add the letter fields one note (path= or file=) does not have yet to its frontmatter, with the keys of the letter language of the settings; fields that are there keep their value. The plugin writes the whole frontmatter block anew: the values stay, a YAML comment in the block is lost.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],

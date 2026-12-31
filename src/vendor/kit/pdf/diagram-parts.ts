@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/pure/pdf/diagram-parts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/pure/pdf/diagram-parts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Diagramm auf Druckseiten verteilen (Welle 50, SK-25): Chromium verkleinert ein breites Diagramm auf die Seitenbreite, bis niemand die Schrift mehr lesen kann, und zerschneidet ein hohes am Seitenende.
 // Gemessen (b-druck, Obsidian 1.16.2): 2466 px Breite ergeben rund 2,8 pt Schrift. Die Rechnung selbst ist code-kit `planTiles`; hier steht, was sie für ein Diagramm bedeutet: Untergrenze der Schrift, Überlappung, Schnittkanten.
 //

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App } from "obsidian";
 import { confirmAction } from "./confirm";
 import { assertWritableName } from "../kit/vault-path";
@@ -78,6 +78,9 @@ export interface ShareExportOptions {
   fileName: string;
   mime: string;
   strings?: ShareExportStrings;
+  /** Weitere Endungen, unter denen das Plugin selbst in diesen Ordner schreibt, mit Punkt (hypertext-exporter: `.html` und `.zip`). Ohne die Angabe
+   *  gilt nach einem Wechsel der Form die eigene letzte Datei als fremd, und der Nutzer wird nach ihr gefragt. */
+  ownExtensions?: readonly string[];
 }
 
 /** `shared`: das Teilen-Blatt hat die Datei angenommen · `dismissed`: der Nutzer hat es geschlossen · `opened`: die
@@ -127,15 +130,15 @@ const SYSTEM_JUNK = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
 
 const extOf = (name: string): string => { const i = name.lastIndexOf("."); return i > 0 ? name.slice(i).toLowerCase() : ""; };
 
-/** Leert den Export-Ordner. **Eigen** ist eine Datei mit der Endung des Exports (`.pdf`, `.epub`): der Helfer legt dort
+/** Leert den Export-Ordner. **Eigen** ist eine Datei mit der Endung des Exports (`.pdf`, `.epub`) oder einer aus `ownExtensions`: der Helfer legt dort
  *  nur solche an, und die Reste früherer Fassungen der Plugins tragen sie ebenfalls (eine Markierungsdatei hielte sie für
  *  fremd und fragte beim ersten Lauf nach jedem Update). **Fremd** ist alles andere, auch ein Unterordner. Fremdes wird
  *  nur nach Rückfrage gelöscht; sagt der Nutzer nein, bleibt es liegen und der Export läuft trotzdem weiter. Schwäche, die
  *  bleibt: eine vom Nutzer selbst in den versteckten Ordner gelegte Datei derselben Endung gilt als eigen. */
-async function clearExportDir(app: App, adapter: ExportAdapter, dir: string, ext: string, strings: ShareExportStrings): Promise<void> {
+async function clearExportDir(app: App, adapter: ExportAdapter, dir: string, exts: readonly string[], strings: ShareExportStrings): Promise<void> {
   if (!(await adapter.exists(dir))) { await adapter.mkdir(dir); return; }
   const listing = await adapter.list(dir);
-  const isOwn = (f: string): boolean => extOf(f) === ext || SYSTEM_JUNK.has(baseName(f).toLowerCase());
+  const isOwn = (f: string): boolean => exts.includes(extOf(f)) || SYSTEM_JUNK.has(baseName(f).toLowerCase());
   const own = listing.files.filter(isOwn);
   const foreign = [...listing.files.filter((f) => !isOwn(f)), ...listing.folders];
   for (const f of own) await adapter.remove(f);
@@ -210,7 +213,7 @@ async function exportLocked(app: App, adapter: ExportAdapter, bytes: Uint8Array,
   try {
     // Kein Programmierfehler wie die Wächter oben, sondern eine Grenze des Systems: Meldung statt Wurf, und bevor der Ordner geleert wird.
     assertWritableName(opts.fileName, Platform.isWin);
-    await clearExportDir(app, adapter, opts.dir, extOf(opts.fileName), strings);
+    await clearExportDir(app, adapter, opts.dir, [extOf(opts.fileName), ...(opts.ownExtensions ?? [])], strings);
     const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
     await adapter.writeBinary(path, (whole ? bytes.buffer : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) as ArrayBuffer);
     const outcome = await shareFile(app, bytes, opts.fileName, opts.mime, path);
