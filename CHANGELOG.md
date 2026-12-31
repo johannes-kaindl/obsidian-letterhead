@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- “Reset preset” and `letterhead:reset-css` keep your CSS and say so when the settings cannot be saved.
+- The dry run of `insert-frontmatter` refuses a note that is not saved as UTF-8, as the real call does.
+- A note that is being edited in a Canvas card or in the page preview is written through that editor, and when a note is open in two windows the view you are typing in saves first. Until now one of them could overwrite what had just been written.
+- Rare losses of settings are closed: changes made on a new device that receives a damaged `data.json` are no longer overwritten without a notice.
+
 ## [1.18.1] — 2026-12-25
 
 ### Changed
